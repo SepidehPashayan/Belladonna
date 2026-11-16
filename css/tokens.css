@@ -1,0 +1,106 @@
+/* ============================================================
+   BELLADONNA — Design Tokens
+   One source of truth for color, type, spacing, motion.
+   ============================================================ */
+
+:root {
+  /* ---- Brand palette (dark identity) ---- */
+  --c-bg:        #17121D;
+  --c-violet:    #30243D;
+  --c-muted:     #80658F;
+  --c-lilac:     #B9A9C4;
+  --c-silver:    #D7D4DA;
+  --c-white:     #F2EFF3;
+
+  /* ---- Semantic surfaces (dark theme — default) ---- */
+  --bg:          var(--c-bg);
+  --bg-elev:     #1C1622;
+  --bg-raised:   #211A2B;
+  --surface:     #251D31;
+  --surface-2:   #2B2238;
+  --surface-3:   #332842;
+
+  --ink:         #F2EFF3;
+  --ink-2:       #D7D4DA;
+  --ink-3:       #B9A9C4;
+  --ink-4:       #8E7F9B;
+  --ink-5:       #6E6179;
+
+  --line:        rgba(185, 169, 196, 0.13);
+  --line-strong: rgba(185, 169, 196, 0.26);
+  --line-soft:   rgba(185, 169, 196, 0.07);
+
+  --accent:      #A98BBE;
+  --accent-2:    #80658F;
+  --accent-soft: rgba(169, 139, 190, 0.14);
+  --accent-line: rgba(169, 139, 190, 0.34);
+
+  --rose:        #C44F68;
+  --rose-bright: #D96A82;
+  --rose-deep:   #8E2C44;
+  --rose-soft:   rgba(196, 79, 104, 0.14);
+
+  --gold:        #C8A960;
+
+  /* Glow */
+  --glow-violet: rgba(150, 108, 190, 0.30);
+  --glow-rose:   rgba(217, 106, 130, 0.28);
+  --shadow-1:    0 2px 10px rgba(9, 5, 14, 0.35);
+  --shadow-2:    0 10px 34px rgba(9, 5, 14, 0.45);
+  --shadow-3:    0 24px 70px rgba(9, 5, 14, 0.60);
+  --shadow-glow: 0 0 42px var(--glow-violet);
+
+  /* ---- Typography ---- */
+  --font-display: "Cormorant Garamond", "Times New Roman", Georgia, serif;
+  --font-read:    "EB Garamond", Georgia, "Times New Roman", serif;
+  --font-ui:      "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Brand blackletter — gothic but readable (the wordmark reference style) */
+  --font-gothic:  "Grenze Gotisch", "Cormorant Garamond", Georgia, serif;
+
+  --fs-display-xl: clamp(2.6rem, 6.4vw, 4.6rem);
+  --fs-display-l:  clamp(2.1rem, 4.6vw, 3.4rem);
+  --fs-display-m:  clamp(1.6rem, 3vw, 2.2rem);
+  --fs-title:      1.35rem;
+  --fs-body:       1rem;
+  --fs-sm:         0.875rem;
+  --fs-xs:         0.75rem;
+
+  --track-wide:  0.16em;
+  --track-xwide: 0.28em;
+
+  /* ---- Geometry ---- */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --container:    1220px;
+  --container-narrow: 760px;
+  --reading-col:  700px;
+
+  /* ---- Motion ---- */
+  --ease-out:     cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out:  cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-draw:    cubic-bezier(0.45, 0.05, 0.35, 1);
+  --t-fast: 160ms;
+  --t-med:  320ms;
+  --t-slow: 640ms;
+
+  /* ---- Layers ---- */
+  --z-header:  100;
+  --z-palette: 400;
+  --z-modal:   500;
+  --z-toast:   600;
+  --z-intro:   900;
+  --z-grain:   950;
+
+  /* Misc */
+  --grain-opacity: 0.05;
+  --header-h: 68px;
+
+  color-scheme: dark;
+}
+
+/* One identity, one background: the site is dark in every mode, so the
+   GIF's near-black ground always merges seamlessly with the page. */
