@@ -1,0 +1,346 @@
+import { useEffect, useMemo, useState } from "react";
+import { Routes, Route, NavLink, Link, Navigate, useNavigate, useParams, useLocation } from "react-router-dom";
+import { useDB, STATUSES, SECTIONS } from "./store.jsx";
+import bloom from "./assets/bloom-once.gif";
+import flower from "./assets/flower.png";
+import lastFrame from "./assets/last-frame.png";
+import wordmark from "./assets/wordmark.png";
+import vine from "./assets/vine.svg";
+import rose from "./assets/rose.png";
+
+const fa = (d) => new Date(d).toLocaleDateString("en-US");
+const month = (d) => new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long" });
+const num = (n) => Number(n).toLocaleString("en-US", { useGrouping: false });
+
+/* ---------- Intro: GIF plays once at the centre, freezes on its last frame, wordmark fades in below ---------- */
+function Intro({ onDone }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(true), 3300); // 9 frames x 350ms
+    const k = (e) => (e.key === "Enter" || e.key === "Escape") && onDone();
+    addEventListener("keydown", k);
+    return () => { clearTimeout(t); removeEventListener("keydown", k); };
+  }, []);
+  return (
+    <div className="intro" onClick={onDone}>
+      <img className="intro-gif" src={bloom} alt="" />
+      <img className={"intro-mark" + (shown ? " on" : "")} src={wordmark} alt="Belladonna" />
+      <button className={"btn ghost intro-cta" + (shown ? " on" : "")} onClick={onDone}>Enter</button>
+      <span className="intro-skip">Click anywhere to skip</span>
+    </div>
+  );
+}
+
+
+/* ---------- Atmosphere: falling leaves, glows, thorny vines, roses, 3D tilt ---------- */
+const LEAF_COLORS = ["#1d3026", "#24382c", "#16241c", "#2a4234", "#5b1624", "#4a3560"];
+function LeafRain({ n = 44, loop = false }) {
+  const items = useMemo(() => Array.from({ length: n }, (_, i) => ({
+    left: Math.random() * 100, d: Math.random() * (loop ? 16 : 1.4), t: loop ? 12 + Math.random() * 10 : 2.6 + Math.random() * 1.8,
+    r0: Math.random() * 360, sway: (Math.random() - 0.5) * 240, s: 16 + Math.random() * 26, c: LEAF_COLORS[i % LEAF_COLORS.length],
+  })), []);
+  return (
+    <div className={"rain" + (loop ? " loop" : "")} aria-hidden="true">
+      {items.map((l, i) => (
+        <svg key={i} className="leaf" viewBox="-14 -60 28 62" style={{ left: l.left + "%", width: l.s, "--d": l.d + "s", "--t": l.t + "s", "--r0": l.r0 + "deg", "--sway": l.sway + "px" }}>
+          <path d="M0,0 C9,-8 11,-30 0,-56 C-11,-30 -9,-8 0,0Z" fill={l.c} stroke="#B9A9C4" strokeOpacity=".28" />
+          <path d="M0,-3 L0,-48" stroke="#B9A9C4" strokeOpacity=".22" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+const Decor = ({ top }) => (
+  <>
+    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /><LeafRain n={9} loop /></div>
+    <img className={"vine " + (top ? "top" : "hang")} src={vine} alt="" />
+    <img className="vine floor" src={vine} alt="" />
+    <img className="rose l" src={rose} alt="" /><img className="rose r" src={rose} alt="" />
+  </>
+);
+const tilt = (e) => { const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; e.currentTarget.style.setProperty("--ry", x * 9 + "deg"); e.currentTarget.style.setProperty("--rx", -y * 9 + "deg"); };
+const untilt = (e) => { e.currentTarget.style.setProperty("--ry", "0deg"); e.currentTarget.style.setProperty("--rx", "0deg"); };
+
+/* ---------- Auth: the form lives inside a blooming flower; on success leaves rain from the top ---------- */
+const Petal = "M0 0 C-46 -60 -38 -150 0 -196 C38 -150 46 -60 0 0Z";
+function Auth({ mode }) {
+  const { login, register, me } = useDB();
+  const [f, setF] = useState({ username: "", email: "", password: "" });
+  const [err, setErr] = useState("");
+  const [rain, setRain] = useState(false);
+  if (me && !rain) return <Navigate to={me.role === "admin" ? "/admin" : "/"} replace />;
+  const submit = (e) => {
+    e.preventDefault();
+    const r = mode === "login" ? login(f.email, f.password) : register(f.username, f.email, f.password);
+    if (r.error) return setErr(r.error);
+    setRain(true);
+    setTimeout(() => setRain(false), 2600); // leaves fall, then the redirect above kicks in
+  };
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="stage auth">
+      <Decor top />
+      <img className="auth-mark" src={wordmark} alt="Belladonna" />
+      <div className={"flower-form" + (rain ? " gone" : "")}>
+        <svg className="petals" viewBox="-210 -210 420 420" aria-hidden="true">
+          <defs>
+            <linearGradient id="pg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="-196"><stop offset="0" stopColor="#17121D" /><stop offset=".55" stopColor="#30243D" /><stop offset="1" stopColor="#80658F" /></linearGradient>
+            <linearGradient id="pg2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="-196"><stop offset="0" stopColor="#30243D" /><stop offset="1" stopColor="#B9A9C4" /></linearGradient>
+          </defs>
+          {Array.from({ length: 10 }, (_, i) => <g key={"a" + i} transform={`rotate(${i * 36})`}><path className="petal" style={{ "--i": i }} d={Petal} fill="url(#pg)" stroke="#B9A9C4" strokeOpacity=".35" /></g>)}
+          {Array.from({ length: 10 }, (_, i) => <g key={"b" + i} transform={`rotate(${i * 36 + 18}) scale(.74)`}><path className="petal in" style={{ "--i": i + 10 }} d={Petal} fill="url(#pg2)" fillOpacity=".5" stroke="#F2EFF3" strokeOpacity=".3" /></g>)}
+          <circle className="core" r="142" />
+        </svg>
+        <form onSubmit={submit}>
+          <h1>{mode === "login" ? "Welcome back" : "Join Belladonna"}</h1>
+          {mode === "register" && <label>Username<input value={f.username} onChange={set("username")} /></label>}
+          <label>Email<input dir="ltr" type="email" value={f.email} onChange={set("email")} /></label>
+          <label>Password<input dir="ltr" type="password" value={f.password} onChange={set("password")} /></label>
+          {err && <p className="err">{err}</p>}
+          <button className="btn primary">{mode === "login" ? "Sign in" : "Sign up"}</button>
+          <p className="small alt">{mode === "login" ? <>New here? <Link to="/register">Sign up</Link></> : <>Have an account? <Link to="/login">Sign in</Link></>}</p>
+          {mode === "login" && <p className="hint tiny" dir="ltr">user@belladonna.dev / 12345678 · admin@belladonna.dev / admin1234</p>}
+        </form>
+      </div>
+      {rain && <LeafRain n={80} />}
+    </div>
+  );
+}
+
+/* ---------- Layout ---------- */
+function Layout({ children }) {
+  const { me, logout } = useDB();
+  const { pathname } = useLocation();
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  const flip = () => { const t = theme === "dark" ? "light" : "dark"; setTheme(t); document.documentElement.dataset.theme = t; localStorage.setItem("bd-theme", t); };
+  if (!me) return <Navigate to="/login" replace />;
+  return (
+    <>
+      <Decor />
+      <header className="top">
+        <Link to="/" className="brand"><img src={flower} alt="" /><b>Belladonna</b></Link>
+        <nav>
+          {me.role === "user" ? (<><NavLink to="/" end>My articles</NavLink><NavLink to="/shared">Shared with me</NavLink></>) : <NavLink to="/admin">Admin panel</NavLink>}
+        </nav>
+        <div className="grow" />
+        <button className="icon" onClick={flip} title="Toggle theme" aria-label="Toggle theme">{theme === "dark" ? "☾" : "☀"}</button>
+        <span className="small muted">{me.username}</span>
+        <button className="btn ghost sm" onClick={logout}>Sign out</button>
+      </header>
+      <main className="wrap" key={pathname}>{children}</main>
+    </>
+  );
+}
+
+/* ---------- Articles ---------- */
+function Form({ init, onClose }) {
+  const { db, saveArticle } = useDB();
+  const [f, setF] = useState(init || { title: "", authors: "", year: "", doi: "", cat: db.cats[0]?.id || "", link: "" });
+  const [err, setErr] = useState("");
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const submit = (e) => { e.preventDefault(); const r = saveArticle(f, init?.id); r.error ? setErr(r.error) : onClose(); };
+  return (
+    <div className="modal" onClick={onClose}>
+      <form className="card sheet" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+        <h2>{init ? "Edit article" : "New article"}</h2>
+        <label>Title<input value={f.title} onChange={set("title")} /></label>
+        <label>Authors<input value={f.authors} onChange={set("authors")} /></label>
+        <div className="row2">
+          <label>Year<input type="number" value={f.year} onChange={set("year")} /></label>
+          <label>Category<select value={f.cat} onChange={set("cat")}>{db.cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        </div>
+        <label>DOI (optional)<input dir="ltr" value={f.doi} onChange={set("doi")} /></label>
+        <label>Article link (optional)<input dir="ltr" value={f.link} onChange={set("link")} /></label>
+        {err && <p className="err">{err}</p>}
+        <div className="actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save</button></div>
+      </form>
+    </div>
+  );
+}
+
+function Card({ a, cat, mine, i = 0 }) {
+  const { patchArticle } = useDB();
+  return (
+    <article className="card art tilt" style={{ animationDelay: i * 80 + "ms" }} onMouseMove={tilt} onMouseLeave={untilt}>
+      <Link to={`/article/${a.id}`} className="thumb"><img src={flower} alt="" /></Link>
+      <div className="body">
+        <span className="chip">{cat}</span>
+        <h3><Link to={`/article/${a.id}`} dir="auto">{a.title}</Link></h3>
+        <p className="muted small" dir="auto">{a.authors} · {num(a.year)}</p>
+        {mine ? (
+          <select className="status" value={a.status} onChange={(e) => patchArticle(a.id, { status: e.target.value })}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+        ) : <span className="small muted">Shared by: {a.ownerName}</span>}
+      </div>
+    </article>
+  );
+}
+
+function Articles() {
+  const { db, me } = useDB();
+  const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [form, setForm] = useState(false);
+  const mine = db.articles.filter((a) => a.owner === me.id);
+  const list = useMemo(() => mine.filter((a) =>
+    (!q || [a.title, a.authors, a.summary].join(" ").toLowerCase().includes(q.toLowerCase())) && (!cat || a.cat === +cat) && (!st || a.status === st)), [db, q, cat, st]);
+  const pages = Math.max(1, Math.ceil(list.length / 6));
+  const cur = list.slice((Math.min(page, pages) - 1) * 6, Math.min(page, pages) * 6);
+  const catName = (id) => db.cats.find((c) => c.id === id)?.name;
+  return (
+    <>
+      <div className="head"><div><h1>My articles</h1><p className="muted">Your personal reading library</p></div><button className="btn primary" onClick={() => setForm(true)}>+ New article</button></div>
+      <div className="stats">{STATUSES.map((s) => <button key={s} className={"stat" + (st === s ? " on" : "")} onClick={() => { setSt(st === s ? "" : s); setPage(1); }}><b>{num(mine.filter((a) => a.status === s).length)}</b><span>{s}</span></button>)}</div>
+      <div className="filters">
+        <input placeholder="Search titles, authors and summaries…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <select value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">All categories</option>{db.cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      </div>
+      {cur.length ? <div className="grid">{cur.map((a, i) => <Card i={i} key={a.id} a={a} cat={catName(a.cat)} mine />)}</div> : <div className="empty card"><img src={flower} alt="" /><p>No articles found.</p></div>}
+      {pages > 1 && <div className="pager">{Array.from({ length: pages }, (_, i) => <button key={i} className={Math.min(page, pages) === i + 1 ? "on" : ""} onClick={() => setPage(i + 1)}>{num(i + 1)}</button>)}</div>}
+      {form && <Form onClose={() => setForm(false)} />}
+    </>
+  );
+}
+
+function Shared() {
+  const { db, me } = useDB();
+  const list = db.articles.filter((a) => db.shares.some((s) => s.art === a.id && s.user === me.id)).map((a) => ({ ...a, ownerName: db.users.find((u) => u.id === a.owner)?.username }));
+  return (
+    <>
+      <div className="head"><div><h1>Shared articles</h1><p className="muted">Articles others have shared with you</p></div></div>
+      {list.length ? <div className="grid">{list.map((a, i) => <Card i={i} key={a.id} a={a} cat={db.cats.find((c) => c.id === a.cat)?.name} />)}</div> : <div className="empty card"><img src={flower} alt="" /><p>Nothing has been shared with you yet.</p></div>}
+    </>
+  );
+}
+
+/* ---------- Article detail ---------- */
+function Detail() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const api = useDB();
+  const { db, me, canSee, patchArticle, addNote, delNote, share, unshare, comment, editComment, delComment, deleteArticle } = api;
+  const a = db.articles.find((x) => x.id === +id);
+  const [tab, setTab] = useState("summary"), [sum, setSum] = useState(a?.summary || ""), [note, setNote] = useState(""), [who, setWho] = useState("");
+  const [c, setC] = useState({ section: SECTIONS[0], page: "", text: "" }), [edit, setEdit] = useState(null), [err, setErr] = useState(""), [form, setForm] = useState(false);
+  if (!a || !canSee(a)) return <div className="empty card"><img src={flower} alt="" /><p>This article doesn't exist or you don't have access.</p></div>;
+  const mine = a.owner === me.id;
+  const owner = db.users.find((u) => u.id === a.owner);
+  const cms = db.comments.filter((x) => x.art === a.id);
+  const rs = db.shares.filter((s) => s.art === a.id);
+  const guard = (r) => setErr(r.error || "");
+  const remove = () => { if (confirm("Deleting the article also deletes its summary, notes, shares and comments. Continue?")) { deleteArticle(a.id); nav("/"); } };
+  return (
+    <>
+      <Link to={mine ? "/" : "/shared"} className="back">‹ Back</Link>
+      <section className="card hero tilt" onMouseMove={tilt} onMouseLeave={untilt}>
+        <img src={flower} alt="" />
+        <div className="grow">
+          <span className="chip">{db.cats.find((x) => x.id === a.cat)?.name}</span>
+          <h1 dir="auto">{a.title}</h1>
+          <p className="muted" dir="auto">{a.authors} · {num(a.year)}{!mine && <> · Shared by: {owner?.username}</>}</p>
+          <p className="small links">{a.doi && <span dir="ltr">DOI: {a.doi}</span>}{a.link && <a href={a.link} target="_blank" rel="noreferrer">Article link ↗</a>}</p>
+          {mine ? <div className="actions start">
+            <select className="status" value={a.status} onChange={(e) => patchArticle(a.id, { status: e.target.value })}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+            <button className="btn ghost sm" onClick={() => setForm(true)}>Edit</button><button className="btn danger sm" onClick={remove}>Delete</button>
+          </div> : <p className="small muted">You can view this article and comment on it.</p>}
+        </div>
+      </section>
+      <div className="tabs">
+        <button className={tab === "summary" ? "on" : ""} onClick={() => setTab("summary")}>Summary</button>
+        {mine && <button className={tab === "notes" ? "on" : ""} onClick={() => setTab("notes")}>Personal notes</button>}
+        <button className={tab === "comments" ? "on" : ""} onClick={() => setTab("comments")}>Comments ({num(cms.length)})</button>
+        {mine && <button className={tab === "share" ? "on" : ""} onClick={() => setTab("share")}>Sharing ({num(rs.length)})</button>}
+      </div>
+      {err && <p className="err">{err}</p>}
+      {tab === "summary" && <section className="card pad">
+        {mine ? <><textarea rows="7" placeholder="Write your summary…" value={sum} onChange={(e) => setSum(e.target.value)} /><div className="actions start"><button className="btn primary sm" onClick={() => patchArticle(a.id, { summary: sum })}>Save summary</button></div></>
+          : <p className="prose">{a.summary || "The owner hasn't written a summary yet."}</p>}
+      </section>}
+      {tab === "notes" && mine && <section className="card pad">
+        <p className="muted small">Notes are private. Nobody but you (not recipients, not admins) can see them.</p>
+        {a.notes.map((n, i) => <div className="note" key={i}><p>{n}</p><button className="icon" onClick={() => delNote(a.id, i)} aria-label="Delete">✕</button></div>)}
+        <textarea rows="3" placeholder="New note…" value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="actions start"><button className="btn primary sm" onClick={() => { if (note.trim()) { addNote(a.id, note.trim()); setNote(""); } }}>Add note</button></div>
+      </section>}
+      {tab === "comments" && <section className="card pad">
+        {cms.map((x) => {
+          const au = db.users.find((u) => u.id === x.author);
+          return <div className="cm" key={x.id}>
+            <div className="cm-h"><b>{au?.username}</b><span className="chip">{x.section}{x.page ? ` · p. ${num(x.page)}` : ""}</span><span className="muted small">{fa(x.at)}</span></div>
+            {edit?.id === x.id ? <><textarea rows="2" value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} /><div className="actions start"><button className="btn primary sm" onClick={() => { editComment(x.id, edit.text); setEdit(null); }}>Save</button><button className="btn ghost sm" onClick={() => setEdit(null)}>Cancel</button></div></> : <p>{x.text}</p>}
+            <div className="cm-a">
+              {x.author === me.id && edit?.id !== x.id && <button onClick={() => setEdit({ id: x.id, text: x.text })}>Edit</button>}
+              {(x.author === me.id || mine) && <button onClick={() => delComment(x.id)}>Delete</button>}
+            </div>
+          </div>;
+        })}
+        {!cms.length && <p className="muted">No comments yet.</p>}
+        <div className="cform">
+          <div className="row2"><label>About<select value={c.section} onChange={(e) => setC({ ...c, section: e.target.value })}>{SECTIONS.map((s) => <option key={s}>{s}</option>)}</select></label>
+            <label>Page number (optional)<input type="number" value={c.page} onChange={(e) => setC({ ...c, page: e.target.value })} /></label></div>
+          <textarea rows="3" placeholder="Write your comment…" value={c.text} onChange={(e) => setC({ ...c, text: e.target.value })} />
+          <div className="actions start"><button className="btn primary sm" onClick={() => { const r = comment(a.id, c.section, c.page, c.text); guard(r); if (!r.error) setC({ ...c, text: "" }); }}>Post comment</button></div>
+        </div>
+      </section>}
+      {tab === "share" && mine && <section className="card pad">
+        <div className="filters"><input placeholder="Recipient's username or email" value={who} onChange={(e) => setWho(e.target.value)} /><button className="btn primary" onClick={() => { const r = share(a.id, who); guard(r); if (!r.error) setWho(""); }}>Share</button></div>
+        {rs.map((s) => <div className="note" key={s.user}><p>{db.users.find((u) => u.id === s.user)?.username} <span className="muted small">· {fa(s.at)}</span></p><button className="btn ghost sm" onClick={() => unshare(a.id, s.user)}>Revoke</button></div>)}
+        {!rs.length && <p className="muted">This article hasn't been shared with anyone.</p>}
+      </section>}
+      {form && <Form init={{ id: a.id, title: a.title, authors: a.authors, year: a.year, doi: a.doi, cat: a.cat, link: a.link }} onClose={() => setForm(false)} />}
+    </>
+  );
+}
+
+/* ---------- Admin ---------- */
+const Bars = ({ rows }) => { const m = Math.max(1, ...rows.map((r) => r[1])); return <div className="bars">{rows.map(([l, v]) => <div key={l}><span>{l}</span><i style={{ "--w": `${(v / m) * 100}%` }} /><b>{num(v)}</b></div>)}</div>; };
+const group = (arr, f) => Object.entries(arr.reduce((o, x) => ((o[f(x)] = (o[f(x)] || 0) + 1), o), {}));
+
+function Admin() {
+  const { db, me, toggleUser, addCat, delCat, delComment } = useDB();
+  const [tab, setTab] = useState("reports"), [cat, setCat] = useState(""), [err, setErr] = useState("");
+  if (me.role !== "admin") return <Navigate to="/" replace />;
+  const catName = (id) => db.cats.find((c) => c.id === id)?.name;
+  const top = db.users.filter((u) => u.role === "user").map((u) => [u.username, db.articles.filter((a) => a.owner === u.id).length + db.comments.filter((c) => c.author === u.id).length]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const byShare = db.articles.map((a) => [`Article #${num(a.id)} · ${catName(a.cat)}`, db.shares.filter((s) => s.art === a.id).length]).filter((r) => r[1]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const mo = (rows) => rows.map(([k, v]) => [month(k + "-01"), v]).sort();
+  const R = [
+    ["R-1 · Articles per category", db.cats.map((c) => [c.name, db.articles.filter((a) => a.cat === c.id).length])],
+    ["R-2 · Articles per reading status", STATUSES.map((s) => [s, db.articles.filter((a) => a.status === s).length])],
+    ["R-3 · Top 10 most active users (articles + comments)", top],
+    ["R-4 · Shares per month", mo(group(db.shares, (s) => s.at.slice(0, 7)))],
+    ["R-4 · Most-shared articles (no titles or content)", byShare],
+    ["R-5 · New sign-ups per month", mo(group(db.users.filter((u) => u.role === "user"), (u) => u.at.slice(0, 7)))],
+  ];
+  return (
+    <>
+      <div className="head"><div><h1>Admin panel</h1><p className="muted">Admins see aggregated statistics only, never article content or notes.</p></div></div>
+      <div className="tabs">{[["reports", "Reports"], ["users", "Users"], ["cats", "Categories"], ["cms", "Comments"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setErr(""); }}>{l}</button>)}</div>
+      {err && <p className="err">{err}</p>}
+      {tab === "reports" && <div className="grid2">{R.map(([t, rows]) => <section className="card pad" key={t}><h3>{t}</h3>{rows.length ? <Bars rows={rows} /> : <p className="muted">No data.</p>}</section>)}</div>}
+      {tab === "users" && <section className="card pad">{db.users.filter((u) => u.role === "user").map((u) => <div className="note" key={u.id}><p>{u.username} <span className="muted small" dir="ltr">{u.email}</span> <span className="muted small">· {fa(u.at)}</span></p><button className={"btn sm " + (u.active ? "danger" : "ghost")} onClick={() => setErr(toggleUser(u.id).error || "")}>{u.active ? "Deactivate" : "Activate"}</button></div>)}</section>}
+      {tab === "cats" && <section className="card pad">
+        <div className="filters"><input placeholder="New category name" value={cat} onChange={(e) => setCat(e.target.value)} /><button className="btn primary" onClick={() => { const r = addCat(cat); setErr(r.error || ""); if (!r.error) setCat(""); }}>Add</button></div>
+        {db.cats.map((c) => <div className="note" key={c.id}><p>{c.name} <span className="muted small">· {num(db.articles.filter((a) => a.cat === c.id).length)} articles</span></p><button className="btn ghost sm" onClick={() => setErr(delCat(c.id).error || "")}>Delete</button></div>)}
+      </section>}
+      {tab === "cms" && <section className="card pad">{db.comments.map((c) => <div className="note" key={c.id}><p>{c.text} <span className="muted small">· {db.users.find((u) => u.id === c.author)?.username}</span></p><button className="btn danger sm" onClick={() => delComment(c.id)}>Delete comment</button></div>)}{!db.comments.length && <p className="muted">No comments.</p>}</section>}
+    </>
+  );
+}
+
+/* ---------- App ---------- */
+export default function App() {
+  const [intro, setIntro] = useState(() => !sessionStorage.getItem("bd-intro"));
+  const done = () => { sessionStorage.setItem("bd-intro", "1"); setIntro(false); };
+  return (
+    <>
+      {intro && <Intro onDone={done} />}
+      <Routes>
+        <Route path="/login" element={<Auth mode="login" />} />
+        <Route path="/register" element={<Auth mode="register" />} />
+        <Route path="/" element={<Layout><Articles /></Layout>} />
+        <Route path="/article/:id" element={<Layout><Detail /></Layout>} />
+        <Route path="/shared" element={<Layout><Shared /></Layout>} />
+        <Route path="/admin" element={<Layout><Admin /></Layout>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
