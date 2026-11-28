@@ -53,6 +53,7 @@ export function Store({ children }) {
       if (!u.active) return { error: "This account has been deactivated." };
       n.session = u.id;
     }),
+    loginAs: (id) => run((n) => { const u = n.users.find((x) => x.id === id); if (!u || !u.active) return { error: "This account is unavailable." }; n.session = id; }),
     logout: () => run((n) => { n.session = null; }),
     saveArticle: (f, id) => run((n) => {
       if (!f.title.trim() || !f.authors.trim() || !f.year || !f.cat) return { error: "Title, authors, year and category are required." };

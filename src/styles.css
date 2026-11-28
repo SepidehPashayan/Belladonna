@@ -1,9 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Grenze+Gotisch:wght@500;700&display=swap");
+
 
 /* Palette: only the six brand colours. Every other shade is mixed from them. */
 :root {
   --c-bg: #17121D; --c-violet: #30243D; --c-muted: #80658F; --c-lilac: #B9A9C4; --c-silver: #D7D4DA; --c-white: #F2EFF3;
-  --font: "Inter", system-ui, sans-serif; --gothic: "Grenze Gotisch", serif;
+  --font: "Inter Variable", system-ui, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.22, 1, .36, 1); --r: 16px;
 }
 [data-theme="dark"] {
@@ -94,7 +94,7 @@ textarea { resize: vertical; } label { display: block; font-size: .85rem; color:
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow { from { width: 0; } }
 @media (max-width: 640px) { .hero { flex-direction: column; text-align: center; } .hero .actions { justify-content: center; } .stats { grid-template-columns: 1fr; } .filters { flex-direction: column; } .filters select { max-width: none; } .row2 { grid-template-columns: 1fr; } .bars > div { grid-template-columns: 90px 1fr 30px; } .top .small { display: none; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
 
 /* ================= Atmosphere v2: roses, thorns, dark leaves, falling petals ================= */
 :root { --c-rose: #7C1A2E; --c-leaf: #1d3026; }
@@ -139,3 +139,46 @@ textarea { resize: vertical; } label { display: block; font-size: .85rem; color:
 .flower-form .err { padding: .2rem .6rem; font-size: .75rem; margin: .2rem 0; background: var(--c-bg); border-color: var(--c-rose); color: var(--c-white); }
 .tiny { font-size: .62rem; line-height: 1.5; margin-top: .3rem; }
 @media (max-width: 700px) { .rose { display: none; } .flower-form form { width: 54%; } .flower-form h1 { font-size: 1.3rem; } }
+
+/* 1) فرم داخل دایره بمونه */
+.flower-form { width: min(600px, 96vw, calc(100vh - 230px)); }
+.flower-form form { width: 46%; } .flower-form h1 { font-size: 1.45rem; margin-bottom: .35rem; }
+.flower-form label { margin-bottom: .3rem; }
+.flower-form .err { font-size: .68rem; line-height: 1.4; padding: .15rem .5rem; }
+.below { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: .4rem; margin-top: .6rem; text-align: center; }
+.bio { color: var(--c-white); border-color: var(--c-lilac); }
+/* 2) رزها: یک بار باز می‌شن و بعد با درخشش قرمز نفس می‌کشن */
+.rose { transform: scaleX(var(--flip, 1)); transform-origin: 50% 90%; animation: roseBloom 2.4s var(--ease) both, rosePulse 6s 2.6s ease-in-out infinite; }
+.rose.r { --flip: -1; animation-name: roseBloom, rosePulse; }
+@keyframes roseBloom { from { opacity: 0; transform: scaleX(var(--flip, 1)) scale(.12) rotate(-80deg); filter: blur(12px); } }
+@keyframes rosePulse { 0%, 100% { filter: drop-shadow(0 12px 30px #000c); } 50% { filter: drop-shadow(0 12px 30px #000c) drop-shadow(0 0 28px color-mix(in srgb, var(--c-rose) 75%, transparent)); } }
+/* 3) انیمیشن جابه‌جایی صفحه‌ها */
+.veil { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; pointer-events: none; background: radial-gradient(90% 90% at 50% 45%, var(--c-violet), var(--c-bg) 70%); animation: veil 1.25s ease both; }
+@keyframes veil { 0% { opacity: 0; } 16% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+.line-flower { width: min(300px, 62vw); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c-lilac) 60%, transparent)); }
+.line-flower path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .9s ease forwards; animation-delay: calc(var(--k) * 90ms + 120ms); }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.wrap.v0 { animation: zoomIn .9s .55s var(--ease) both; }
+.wrap.v1 { animation: zoomOut .9s .55s var(--ease) both; }
+.wrap.v2 { animation: twist .9s .55s var(--ease) both; }
+@keyframes zoomIn { from { opacity: 0; transform: scale(.88); filter: blur(8px); } }
+@keyframes zoomOut { from { opacity: 0; transform: scale(1.14); filter: blur(8px); } }
+@keyframes twist { from { opacity: 0; transform: rotate(-5deg) scale(.92); filter: blur(8px); } }
+
+/* v4: سرعت + کیفیت لوگو */
+.glow { filter: none; }
+.g1 { background: radial-gradient(closest-side, var(--c-muted), transparent); }
+.g2 { background: radial-gradient(closest-side, var(--c-rose), transparent); }
+.card, .top, .modal { backdrop-filter: none; }
+.top { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+.petals { filter: none; will-change: transform; }
+.flower-form::before { content: ""; position: absolute; inset: -8%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c-muted) 45%, transparent), transparent 72%); }
+.auth-art { mix-blend-mode: normal; opacity: .4; }
+.intro-mark, .auth-mark { filter: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--c-muted) 40%, transparent), transparent 78%); }
+.rose { animation: roseBloom 2.4s var(--ease) both, rosePulse 7s 2.6s ease-in-out infinite; }
+@keyframes roseBloom { from { opacity: 0; transform: scaleX(var(--flip, 1)) scale(.12) rotate(-80deg); } }
+@keyframes rosePulse { 0%, 100% { transform: scaleX(var(--flip, 1)) scale(1); } 50% { transform: scaleX(var(--flip, 1)) scale(1.04); } }
+@keyframes zoomIn { from { opacity: 0; transform: scale(.88); } }
+@keyframes zoomOut { from { opacity: 0; transform: scale(1.14); } }
+@keyframes twist { from { opacity: 0; transform: rotate(-5deg) scale(.92); } }
+@media (prefers-reduced-motion: reduce) { .glow, .petals, .rose { animation-iteration-count: 1 !important; } }

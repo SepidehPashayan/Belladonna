@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Routes, Route, NavLink, Link, Navigate, useNavigate, useParams, useLocation } from "react-router-dom";
+import { Routes, Route, NavLink, Link, Navigate, useNavigate, useParams, useLocation , Outlet } from "react-router-dom";
+import { supported, hasAny, has, enroll, authenticate } from "./biometric.js";
 import { useDB, STATUSES, SECTIONS } from "./store.jsx";
 import bloom from "./assets/bloom-once.gif";
 import flower from "./assets/flower.png";
 import lastFrame from "./assets/last-frame.png";
-import wordmark from "./assets/wordmark.png";
 import vine from "./assets/vine.svg";
 import rose from "./assets/rose.png";
+import wordmark from "./assets/wordmark.webp";
+
+
 
 const fa = (d) => new Date(d).toLocaleDateString("en-US");
 const month = (d) => new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long" });
@@ -52,7 +55,7 @@ function LeafRain({ n = 44, loop = false }) {
 }
 const Decor = ({ top }) => (
   <>
-    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /><LeafRain n={9} loop /></div>
+    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /></div>
     <img className={"vine " + (top ? "top" : "hang")} src={vine} alt="" />
     <img className="vine floor" src={vine} alt="" />
     <img className="rose l" src={rose} alt="" /><img className="rose r" src={rose} alt="" />
@@ -64,7 +67,9 @@ const untilt = (e) => { e.currentTarget.style.setProperty("--ry", "0deg"); e.cur
 /* ---------- Auth: the form lives inside a blooming flower; on success leaves rain from the top ---------- */
 const Petal = "M0 0 C-46 -60 -38 -150 0 -196 C38 -150 46 -60 0 0Z";
 function Auth({ mode }) {
-  const { login, register, me } = useDB();
+  const { login, register, loginAs, me } = useDB();
+  const [bio, setBio] = useState(false);
+  useEffect(() => { supported().then((ok) => setBio(ok && hasAny())); }, []);
   const [f, setF] = useState({ username: "", email: "", password: "" });
   const [err, setErr] = useState("");
   const [rain, setRain] = useState(false);
@@ -75,6 +80,13 @@ function Auth({ mode }) {
     if (r.error) return setErr(r.error);
     setRain(true);
     setTimeout(() => setRain(false), 2600); // leaves fall, then the redirect above kicks in
+  };
+  const fingerprint = async () => {
+    try {
+      const r = loginAs(await authenticate());
+      if (r.error) return setErr(r.error);
+      setRain(true); setTimeout(() => setRain(false), 2600);
+    } catch { setErr("Fingerprint check was cancelled or failed."); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -89,7 +101,7 @@ function Auth({ mode }) {
           </defs>
           {Array.from({ length: 10 }, (_, i) => <g key={"a" + i} transform={`rotate(${i * 36})`}><path className="petal" style={{ "--i": i }} d={Petal} fill="url(#pg)" stroke="#B9A9C4" strokeOpacity=".35" /></g>)}
           {Array.from({ length: 10 }, (_, i) => <g key={"b" + i} transform={`rotate(${i * 36 + 18}) scale(.74)`}><path className="petal in" style={{ "--i": i + 10 }} d={Petal} fill="url(#pg2)" fillOpacity=".5" stroke="#F2EFF3" strokeOpacity=".3" /></g>)}
-          <circle className="core" r="142" />
+          <circle className="core" r="152" />
         </svg>
         <form onSubmit={submit}>
           <h1>{mode === "login" ? "Welcome back" : "Join Belladonna"}</h1>
@@ -99,35 +111,53 @@ function Auth({ mode }) {
           {err && <p className="err">{err}</p>}
           <button className="btn primary">{mode === "login" ? "Sign in" : "Sign up"}</button>
           <p className="small alt">{mode === "login" ? <>New here? <Link to="/register">Sign up</Link></> : <>Have an account? <Link to="/login">Sign in</Link></>}</p>
-          {mode === "login" && <p className="hint tiny" dir="ltr">user@belladonna.dev / 12345678 · admin@belladonna.dev / admin1234</p>}
         </form>
       </div>
-      {rain && <LeafRain n={80} />}
+        <div className="below">
+          {mode === "login" && bio && <button type="button" className="btn ghost bio" onClick={fingerprint}>☝ Use fingerprint</button>}
+          {mode === "login" && <p className="hint tiny" dir="ltr">user@belladonna.dev / 12345678 · admin@belladonna.dev / admin1234</p>}
+        </div>
+        {rain && <LeafRain n={80} />}
     </div>
   );
 }
 
 /* ---------- Layout ---------- */
-function Layout({ children }) {
+let navCount = 0;
+const LINES = ["M150 292 C150 240 146 200 150 160", "M150 245 C120 240 100 220 96 196 C122 198 144 214 150 245", "M150 220 C178 214 198 194 202 170 C176 172 154 190 150 220",
+  "M150 160 C110 150 96 110 108 78 C126 90 144 116 150 160", "M150 160 C190 150 204 110 192 78 C174 90 156 116 150 160", "M150 160 C132 120 134 82 150 52 C166 82 168 120 150 160"];
+const FlowerLine = () => (
+  <svg className="line-flower" viewBox="0 0 300 300" fill="none" stroke="#F2EFF3" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {LINES.map((d, i) => <path key={i} pathLength="1" d={d} style={{ "--k": i }} />)}
+  </svg>
+);
+function Layout() {
   const { me, logout } = useDB();
   const { pathname } = useLocation();
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  const [veil, setVeil] = useState(true), [v, setV] = useState(0), [bio, setBio] = useState(false), [on, setOn] = useState(false);
+  useEffect(() => { setV(navCount++ % 3); setVeil(true); }, [pathname]);
+  useEffect(() => { if (!veil) return; const t = setTimeout(() => setVeil(false), 1600); return () => clearTimeout(t); }, [veil, pathname]);
+  useEffect(() => { supported().then(setBio); }, []);
   const flip = () => { const t = theme === "dark" ? "light" : "dark"; setTheme(t); document.documentElement.dataset.theme = t; localStorage.setItem("bd-theme", t); };
   if (!me) return <Navigate to="/login" replace />;
+  const enable = async () => { try { await enroll(me); setOn(true); } catch {} };
   return (
     <>
       <Decor />
+        {veil && <div key={pathname} className="veil" aria-hidden="true" onAnimationEnd={(e) => e.target === e.currentTarget && setVeil(false)}><FlowerLine /></div>}
       <header className="top">
         <Link to="/" className="brand"><img src={flower} alt="" /><b>Belladonna</b></Link>
         <nav>
           {me.role === "user" ? (<><NavLink to="/" end>My articles</NavLink><NavLink to="/shared">Shared with me</NavLink></>) : <NavLink to="/admin">Admin panel</NavLink>}
         </nav>
         <div className="grow" />
+        {bio && !on && !has(me.id) && <button className="btn ghost sm" onClick={enable}>☝ Enable fingerprint</button>}
         <button className="icon" onClick={flip} title="Toggle theme" aria-label="Toggle theme">{theme === "dark" ? "☾" : "☀"}</button>
         <span className="small muted">{me.username}</span>
         <button className="btn ghost sm" onClick={logout}>Sign out</button>
       </header>
-      <main className="wrap" key={pathname}>{children}</main>
+      <main className={"wrap v" + v} key={pathname}><Outlet /></main>
     </>
   );
 }
@@ -335,10 +365,12 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Auth mode="login" />} />
         <Route path="/register" element={<Auth mode="register" />} />
-        <Route path="/" element={<Layout><Articles /></Layout>} />
-        <Route path="/article/:id" element={<Layout><Detail /></Layout>} />
-        <Route path="/shared" element={<Layout><Shared /></Layout>} />
-        <Route path="/admin" element={<Layout><Admin /></Layout>} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Articles />} />
+          <Route path="/article/:id" element={<Detail />} />
+          <Route path="/shared" element={<Shared />} />
+          <Route path="/admin" element={<Admin />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
