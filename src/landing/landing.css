@@ -1,0 +1,152 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Landing · the crystal garden
+   Layout, motion and choreography follow the "Soda" hero. Every colour below is a
+   brand token (--c-*) or a mix of tokens — the palette in styles.css is untouched.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root { --gothic: "Grenze Gotisch", Georgia, serif; }
+
+.landing {
+  /* the ground: muted ⊕ violet at the centre, violet, then bg at the edges */
+  --bg-inner: #5b4769; --bg-mid: #30243d; --bg-outer: #17121d;
+  --accent: var(--c-lilac); --accent-ink: var(--c-bg);
+  --ink: var(--c-white); --ink-2: var(--c-silver); --ink-3: var(--c-lilac);
+  --line: rgba(185, 169, 196, .18);
+  --glass: rgba(242, 239, 243, .05); --glass-line: rgba(242, 239, 243, .1);
+  isolation: isolate;
+  position: relative; height: 100vh; height: 100dvh; overflow: hidden; color: var(--c-white);
+  background: radial-gradient(circle at 50% 46%, var(--bg-inner) 0%, var(--bg-mid) 46%, var(--bg-outer) 100%);
+}
+.landing[data-variety="rosea"] { --bg-inner: #6a2c45; --bg-mid: #562036; }
+/* everything waits in the dark until the fonts and images are decoded, then the reveal timeline takes over */
+.landing.is-loading :is(.layer, .bubbles, .l-top, .l-mark, .rose-wrap, .aura, .l-left > *, .l-right > *) { opacity: 0; }
+
+/* ---- bubbles: endless lilac sparkles rising from the bottom edge ---- */
+.bubbles { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.bubbles i {
+  position: absolute; bottom: -50px; border-radius: 50%; will-change: transform, opacity;
+  background:
+    radial-gradient(circle at 31% 27%, rgba(242, 239, 243, .95) 0 7%, rgba(242, 239, 243, 0) 17%),
+    radial-gradient(circle at 50% 50%, rgba(185, 169, 196, 0) 0 50%, rgba(185, 169, 196, .12) 64%, rgba(242, 239, 243, .6) 84%, rgba(128, 101, 143, .5) 95%, rgba(242, 239, 243, 0) 100%);
+  animation: floatUp var(--t, 6s) linear forwards;
+}
+@keyframes floatUp {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  10%, 90% { opacity: var(--o, .4); }
+  100% { transform: translate(30px, -110vh) rotate(360deg); opacity: 0; }
+}
+
+/* ---- floating specimens: three parallax layers ---- */
+.layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; will-change: transform; }
+.layer.fg { z-index: 110; } /* in front of the copy (100) and the rose (1) */
+.floater { position: absolute; will-change: transform; }
+.floater-in { position: relative; width: 100%; height: 100%; will-change: transform; }
+.floater img { position: absolute; inset: 0; display: block; width: auto; height: auto; margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 10px 20px rgba(23, 18, 29, .35)); user-select: none; -webkit-user-drag: none; }
+.layer.bg .floater img { filter: blur(1.2px) drop-shadow(0 6px 12px rgba(23, 18, 29, .3)); }
+.layer.leaves .floater img { filter: drop-shadow(0 5px 15px rgba(23, 18, 29, .2)); }
+
+/* ---- header: wordmark · glass nav · action ---- */
+.l-top { position: absolute; inset: 0 0 auto; z-index: 130; /* above the floating specimens (110) */ display: flex; justify-content: space-between; align-items: center; padding: 1.7rem 4%; }
+.l-logo { display: flex; align-items: center; gap: .6rem; color: var(--c-white); font-family: var(--gothic); font-weight: 700; font-size: 1.7rem; line-height: 1; }
+.l-logo:hover { text-decoration: none; }
+.l-logo img { width: 38px; height: 38px; border-radius: 50%; box-shadow: 0 0 18px color-mix(in srgb, var(--c-muted) 70%, transparent); }
+.l-nav {
+  display: flex; gap: .3rem; padding: .4rem; border-radius: 100px;
+  background: rgba(242, 239, 243, .08); border: 1px solid rgba(242, 239, 243, .2);
+  box-shadow: 0 8px 32px rgba(23, 18, 29, .18), inset 0 0 0 1px rgba(242, 239, 243, .1);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+}
+.l-nav button { font: inherit; font-size: .85rem; font-weight: 500; color: var(--c-lilac); background: none; border: 0; padding: .5rem 1.2rem; border-radius: 100px; cursor: pointer; transition: background .3s, color .3s; }
+.l-nav button:hover { color: var(--c-white); }
+.l-nav button.on { background: var(--c-lilac); color: var(--c-bg); }
+.l-contact { display: inline-block; padding: .8rem 1.9rem; border-radius: 100px; background: rgba(23, 18, 29, .5); color: var(--c-white); font: inherit; font-size: .85rem; font-weight: 600; border: 0; cursor: pointer; transition: translate .3s var(--ease), background .3s; }
+.l-contact:hover { background: rgba(23, 18, 29, .75); translate: 0 -2px; text-decoration: none; }
+
+/* ---- the stage ---- */
+.l-hero { position: relative; display: flex; justify-content: space-between; height: 100%; padding: 0 4%; }
+
+/* lockup: the turning crystal rose with the name resting under it */
+.l-center { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; }
+.lockup { position: relative; display: flex; flex-direction: column; align-items: center; transform: translateY(-1vh); }
+.aura {
+  position: absolute; left: 50%; top: 42%; width: 200%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c-muted) 62%, transparent), transparent 74%);
+  animation: breathe 8s ease-in-out infinite alternate;
+}
+.landing[data-variety="rosea"] .aura { background: radial-gradient(closest-side, color-mix(in srgb, var(--c-rose) 72%, transparent), transparent 74%); }
+@keyframes breathe { to { transform: translate(-50%, -50%) scale(1.14); } } /* opacity stays free for the GSAP reveal */
+.rose-wrap { position: relative; }
+.rose-turn { position: relative; width: min(54vh, 34vw); width: min(54dvh, 34vw); aspect-ratio: 286 / 375; will-change: transform; transform-origin: 50% 44%; }
+.l-rose { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .3s; user-select: none; -webkit-user-drag: none; }
+.l-rose.v-rosea { opacity: 0; }
+.landing[data-variety="rosea"] .l-rose.v-atropa { opacity: 0; }
+.landing[data-variety="rosea"] .l-rose.v-rosea { opacity: 1; }
+.l-mark { position: relative; width: min(40vh, 30vw); width: min(40dvh, 30vw); margin-top: -1.4rem; background: radial-gradient(closest-side, color-mix(in srgb, var(--c-muted) 40%, transparent), transparent 78%); }
+
+/* ---- copy ---- */
+.l-title { font-family: var(--gothic); font-weight: 700; font-size: clamp(4.4rem, 8.7vw, 10rem); line-height: .86; white-space: nowrap; color: var(--c-white); }
+.l-title .ghost { color: transparent; -webkit-text-stroke: 1.5px var(--c-lilac); }
+.l-left { position: relative; z-index: 100; display: flex; flex-direction: column; gap: 2rem; width: max-content; max-width: 34vw; height: 100%; padding: 7.2rem 0 5.5rem; }
+.l-copy { display: flex; flex-direction: column; gap: 2rem; }
+.l-desc { color: var(--c-lilac); font-size: 1.1rem; line-height: 1.6; max-width: 400px; min-height: calc(1.6em * 4); }
+
+.l-cta {
+  display: flex; align-items: center; gap: 1.5rem; width: fit-content; padding: .4rem .4rem .4rem 1.5rem; border: 0; border-radius: 100px;
+  background: rgba(23, 18, 29, .55); color: var(--c-white); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+  transition: translate .3s var(--ease), background .3s; /* never transition `transform` here: GSAP owns it during the reveal */
+}
+.l-cta:hover { background: rgba(23, 18, 29, .78); translate: 0 -3px; }
+.l-cta .plus { display: grid; place-items: center; width: 38px; height: 38px; padding-bottom: 2px; border-radius: 50%; background: var(--c-lilac); color: var(--c-bg); font-size: 1.4rem; font-weight: 900; line-height: 1; }
+
+.l-award { display: flex; align-items: center; gap: 1rem; margin-top: auto; }
+.l-award-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--c-lilac); }
+.l-award-text { display: flex; flex-direction: column; line-height: 1.55; }
+.l-award-text span:first-child { font-size: .7rem; letter-spacing: .1em; color: var(--c-lilac); }
+.l-award-text span:last-child { font-size: .85rem; font-weight: 600; }
+
+/* ---- right column: the two varieties ---- */
+.l-right { position: relative; z-index: 100; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; width: 400px; height: 100%; padding: 8.6rem 0 5.5rem; text-align: right; pointer-events: none; }
+.l-carousel { display: flex; flex-direction: column; align-items: flex-end; gap: 1.5rem; pointer-events: auto; }
+.l-cards { display: flex; gap: 1rem; }
+.l-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; width: 135px; padding: 1rem; padding-top: 5rem;
+  border-radius: 28px; text-align: center; cursor: pointer; color: var(--c-white); font: inherit;
+  background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: background .4s cubic-bezier(.175, .885, .32, 1.275), border-color .4s cubic-bezier(.175, .885, .32, 1.275);
+}
+.l-card:hover { background: rgba(242, 239, 243, .12); border-color: rgba(242, 239, 243, .4); }
+.l-card.on { border-color: var(--c-lilac); }
+.l-card img { display: block; width: 140px; height: auto; margin-top: -8rem; pointer-events: none; filter: brightness(.62) drop-shadow(0 20px 35px rgba(23, 18, 29, .5)); transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), filter .5s; will-change: transform; }
+.l-card.on img { filter: brightness(1) drop-shadow(0 20px 35px rgba(23, 18, 29, .5)); }
+.l-card:hover img { transform: translateY(-30px) rotate(-12deg) scale(1.15); }
+.l-card-info { display: flex; flex-direction: column; width: 100%; font-size: .7rem; line-height: 1.6; }
+.l-card-info span:first-child { font-weight: 600; }
+.l-card-info span:last-child { color: var(--c-lilac); }
+.l-arrows { display: flex; gap: 1rem; }
+.l-arrows button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; color: var(--c-white); background: var(--glass); border: 1px solid var(--glass-line); font: inherit; font-size: 1rem; transition: background .3s; }
+.l-arrows button:hover { background: rgba(242, 239, 243, .1); }
+.l-title.l-side { align-self: flex-end; text-align: right; }
+
+/* ---- small screens: the stage becomes a single scrollable column ---- */
+@media (max-width: 900px) {
+  .landing { height: auto; min-height: 100vh; min-height: 100dvh; overflow-x: hidden; overflow-y: auto; }
+  .l-top { padding: 1.1rem 5%; }
+  .l-nav { display: none; }
+  .l-hero { flex-direction: column; align-items: center; height: auto; padding: 5.8rem 6% 2.6rem; }
+  .l-center { position: relative; inset: auto; order: 0; width: 100%; }
+  .lockup { transform: none; }
+  .rose-turn, .l-mark { width: auto; }
+  .rose-turn { width: min(62vw, 38dvh); }
+  .l-mark { width: min(60vw, 34dvh); }
+  .l-left { order: 1; align-items: center; width: 100%; max-width: none; height: auto; padding: 2rem 0 0; text-align: center; }
+  .l-title { font-size: clamp(4rem, 17vw, 6.6rem); }
+  .l-desc { min-height: 0; }
+  .l-right { order: 2; align-items: center; width: 100%; height: auto; padding: 2.6rem 0 1rem; text-align: center; gap: 1.8rem; }
+  .l-carousel { align-items: center; }
+  .l-title.l-side { align-self: center; text-align: center; }
+  .l-award { margin-top: .4rem; }
+  .layer.bg, .layer.fg [data-f="b4"], .layer.fg [data-f="b6"], .layer.leaves [data-f="l2"], .layer.leaves [data-f="l4"] { display: none; }
+}
+@media (max-width: 1280px) and (min-width: 901px) {
+  .l-right { width: 330px; }
+  .l-left { max-width: 30vw; }
+}

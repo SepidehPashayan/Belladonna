@@ -2,38 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { Routes, Route, NavLink, Link, Navigate, useNavigate, useParams, useLocation , Outlet } from "react-router-dom";
 import { supported, hasAny, has, enroll, authenticate } from "./biometric.js";
 import { useDB, STATUSES, SECTIONS } from "./store.jsx";
-import bloom from "./assets/bloom-once.gif";
 import flower from "./assets/flower.png";
-import lastFrame from "./assets/last-frame.png";
 import vine from "./assets/vine.svg";
 import rose from "./assets/rose.png";
 import wordmark from "./assets/wordmark.webp";
+import Landing from "./landing/Landing.jsx";
+import StageGarden from "./landing/StageGarden.jsx";
+import "./shell.css";
 
 
 
 const fa = (d) => new Date(d).toLocaleDateString("en-US");
 const month = (d) => new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long" });
 const num = (n) => Number(n).toLocaleString("en-US", { useGrouping: false });
-
-/* ---------- Intro: GIF plays once at the centre, freezes on its last frame, wordmark fades in below ---------- */
-function Intro({ onDone }) {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setShown(true), 3300); // 9 frames x 350ms
-    const k = (e) => (e.key === "Enter" || e.key === "Escape") && onDone();
-    addEventListener("keydown", k);
-    return () => { clearTimeout(t); removeEventListener("keydown", k); };
-  }, []);
-  return (
-    <div className="intro" onClick={onDone}>
-      <img className="intro-gif" src={bloom} alt="" />
-      <img className={"intro-mark" + (shown ? " on" : "")} src={wordmark} alt="Belladonna" />
-      <button className={"btn ghost intro-cta" + (shown ? " on" : "")} onClick={onDone}>Enter</button>
-      <span className="intro-skip">Click anywhere to skip</span>
-    </div>
-  );
-}
-
 
 /* ---------- Atmosphere: falling leaves, glows, thorny vines, roses, 3D tilt ---------- */
 const LEAF_COLORS = ["#1d3026", "#24382c", "#16241c", "#2a4234", "#5b1624", "#4a3560"];
@@ -53,9 +34,9 @@ function LeafRain({ n = 44, loop = false }) {
     </div>
   );
 }
-const Decor = ({ top }) => (
+const Decor = ({ top, garden }) => (
   <>
-    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /></div>
+    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" />{garden && <StageGarden />}</div>
     <img className={"vine " + (top ? "top" : "hang")} src={vine} alt="" />
     <img className="vine floor" src={vine} alt="" />
     <img className="rose l" src={rose} alt="" /><img className="rose r" src={rose} alt="" />
@@ -73,7 +54,7 @@ function Auth({ mode }) {
   const [f, setF] = useState({ username: "", email: "", password: "" });
   const [err, setErr] = useState("");
   const [rain, setRain] = useState(false);
-  if (me && !rain) return <Navigate to={me.role === "admin" ? "/admin" : "/"} replace />;
+  if (me && !rain) return <Navigate to={me.role === "admin" ? "/admin" : "/library"} replace />;
   const submit = (e) => {
     e.preventDefault();
     const r = mode === "login" ? login(f.email, f.password) : register(f.username, f.email, f.password);
@@ -91,7 +72,7 @@ function Auth({ mode }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="stage auth">
-      <Decor top />
+      <Decor top garden />
       <img className="auth-mark" src={wordmark} alt="Belladonna" />
       <div className={"flower-form" + (rain ? " gone" : "")}>
         <svg className="petals" viewBox="-210 -210 420 420" aria-hidden="true">
@@ -134,6 +115,7 @@ const FlowerLine = () => (
 function Layout() {
   const { me, logout } = useDB();
   const { pathname } = useLocation();
+  const nav = useNavigate();
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [veil, setVeil] = useState(true), [v, setV] = useState(0), [bio, setBio] = useState(false), [on, setOn] = useState(false);
   useEffect(() => { setV(navCount++ % 3); setVeil(true); }, [pathname]);
@@ -147,15 +129,15 @@ function Layout() {
       <Decor />
         {veil && <div key={pathname} className="veil" aria-hidden="true" onAnimationEnd={(e) => e.target === e.currentTarget && setVeil(false)}><FlowerLine /></div>}
       <header className="top">
-        <Link to="/" className="brand"><img src={flower} alt="" /><b>Belladonna</b></Link>
+        <Link to="/library" className="brand"><img src={flower} alt="" /><b>Belladonna</b></Link>
         <nav>
-          {me.role === "user" ? (<><NavLink to="/" end>My articles</NavLink><NavLink to="/shared">Shared with me</NavLink></>) : <NavLink to="/admin">Admin panel</NavLink>}
+          {me.role === "user" ? (<><NavLink to="/library" end>My articles</NavLink><NavLink to="/shared">Shared with me</NavLink></>) : <NavLink to="/admin">Admin panel</NavLink>}
         </nav>
         <div className="grow" />
         {bio && !on && !has(me.id) && <button className="btn ghost sm" onClick={enable}>☝ Enable fingerprint</button>}
         <button className="icon" onClick={flip} title="Toggle theme" aria-label="Toggle theme">{theme === "dark" ? "☾" : "☀"}</button>
         <span className="small muted">{me.username}</span>
-        <button className="btn ghost sm" onClick={logout}>Sign out</button>
+        <button className="btn ghost sm" onClick={() => { nav("/", { replace: true }); logout(); }}>Sign out</button>
       </header>
       <main className={"wrap v" + v} key={pathname}><Outlet /></main>
     </>
@@ -255,10 +237,10 @@ function Detail() {
   const cms = db.comments.filter((x) => x.art === a.id);
   const rs = db.shares.filter((s) => s.art === a.id);
   const guard = (r) => setErr(r.error || "");
-  const remove = () => { if (confirm("Deleting the article also deletes its summary, notes, shares and comments. Continue?")) { deleteArticle(a.id); nav("/"); } };
+  const remove = () => { if (confirm("Deleting the article also deletes its summary, notes, shares and comments. Continue?")) { deleteArticle(a.id); nav("/library"); } };
   return (
     <>
-      <Link to={mine ? "/" : "/shared"} className="back">‹ Back</Link>
+      <Link to={mine ? "/library" : "/shared"} className="back">‹ Back</Link>
       <section className="card hero tilt" onMouseMove={tilt} onMouseLeave={untilt}>
         <img src={flower} alt="" />
         <div className="grow">
@@ -355,24 +337,20 @@ function Admin() {
   );
 }
 
-/* ---------- App ---------- */
+/* ---------- App: landing → sign in → library ---------- */
 export default function App() {
-  const [intro, setIntro] = useState(() => !sessionStorage.getItem("bd-intro"));
-  const done = () => { sessionStorage.setItem("bd-intro", "1"); setIntro(false); };
   return (
-    <>
-      {intro && <Intro onDone={done} />}
-      <Routes>
-        <Route path="/login" element={<Auth mode="login" />} />
-        <Route path="/register" element={<Auth mode="register" />} />
-        <Route element={<Layout />}>
-          <Route path="/" element={<Articles />} />
-          <Route path="/article/:id" element={<Detail />} />
-          <Route path="/shared" element={<Shared />} />
-          <Route path="/admin" element={<Admin />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </>
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/login" element={<Auth mode="login" />} />
+      <Route path="/register" element={<Auth mode="register" />} />
+      <Route element={<Layout />}>
+        <Route path="/library" element={<Articles />} />
+        <Route path="/article/:id" element={<Detail />} />
+        <Route path="/shared" element={<Shared />} />
+        <Route path="/admin" element={<Admin />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
