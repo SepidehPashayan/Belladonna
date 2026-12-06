@@ -31,10 +31,9 @@
   --glass: rgba(255,239,213,.22);
   --glass-line: rgba(218, 201, 202, 0.22);
 }
-.landing.is-loading :is(.layer,.bubbles,.l-top,.l-mark,.rose-wrap,.aura,.l-left > *,.l-right > *) { opacity: 0; }
+.landing.is-loading :is(.l-top,.l-mark,.rose-wrap,.aura,.l-left > *,.l-right > *) { opacity: 0; }
 
-/* Hide the decorative particles: the flower itself is the single visual focus. */
-.landing .layer, .landing .bubbles { display: none !important; }
+
 
 /* Large diagonal flower behind the content */
 .l-center { position: absolute; inset: 0; z-index: 1; display: block; pointer-events: none; }

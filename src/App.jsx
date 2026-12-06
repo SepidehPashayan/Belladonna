@@ -7,7 +7,6 @@ import vine from "./assets/vine.svg";
 import rose from "./assets/rose.png";
 import wordmark from "./assets/wordmark.webp";
 import Landing from "./landing/Landing.jsx";
-import StageGarden from "./landing/StageGarden.jsx";
 import "./shell.css";
 
 
@@ -34,16 +33,16 @@ function LeafRain({ n = 44, loop = false }) {
     </div>
   );
 }
-const Decor = ({ top, garden }) => (
+const Decor = ({ top }) => (
   <>
-    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" />{garden && <StageGarden />}</div>
+    <div className="ambient" aria-hidden="true"><i className="glow g1" /><i className="glow g2" /></div>
     <img className={"vine " + (top ? "top" : "hang")} src={vine} alt="" />
     <img className="vine floor" src={vine} alt="" />
     <img className="rose l" src={rose} alt="" /><img className="rose r" src={rose} alt="" />
   </>
 );
-const tilt = (e) => { const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; e.currentTarget.style.setProperty("--ry", x * 9 + "deg"); e.currentTarget.style.setProperty("--rx", -y * 9 + "deg"); };
-const untilt = (e) => { e.currentTarget.style.setProperty("--ry", "0deg"); e.currentTarget.style.setProperty("--rx", "0deg"); };
+const tilt = (e) => { const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; e.currentTarget.style.setProperty("--ry", x * 16 + "deg"); e.currentTarget.style.setProperty("--rx", -y * 16 + "deg"); e.currentTarget.style.setProperty("--tx", x * -16 + "px"); e.currentTarget.style.setProperty("--ty", y * -16 + "px"); };
+const untilt = (e) => { e.currentTarget.style.setProperty("--ry", "0deg"); e.currentTarget.style.setProperty("--rx", "0deg"); e.currentTarget.style.setProperty("--tx", "0px"); e.currentTarget.style.setProperty("--ty", "0px"); };
 
 /* ---------- Auth: the form lives inside a blooming flower; on success leaves rain from the top ---------- */
 const Petal = "M0 0 C-46 -60 -38 -150 0 -196 C38 -150 46 -60 0 0Z";
@@ -72,7 +71,7 @@ function Auth({ mode }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="stage auth">
-      <Decor top garden />
+      <Decor top />
       <img className="auth-mark" src={wordmark} alt="Belladonna" />
       <div className={"flower-form" + (rain ? " gone" : "")}>
         <svg className="petals" viewBox="-210 -210 420 420" aria-hidden="true">
