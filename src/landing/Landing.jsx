@@ -19,10 +19,31 @@ const TAU = Math.PI * 2;
 
 /* Two varieties of the same flower. Every colour is a brand token or a mix of tokens only:
    inner = muted ⊕ violet (rose ⊕ violet for Rosea), mid = violet, outer = bg. */
+
 const VARIETIES = {
-  atropa: { label: "Atropa", tag: "Midnight violet", tilt: -14, bg: { inner: "#5b4769", mid: "#30243d", outer: "#17121d" } },
-  rosea: { label: "Rosea", tag: "Crimson thorn", tilt: 14, bg: { inner: "#6a2c45", mid: "#562036", outer: "#17121d" } },
+  atropa: {
+    label: "Atropa",
+    tag: "Midnight violet",
+    tilt: -14,
+    bg: {
+      inner: "#554269",
+      mid: "#30243d",
+      outer: "#17121d"
+    }
+  },
+
+  rosea: {
+    label: "Rosea",
+    tag: "Crimson thorn",
+    tilt: 14,
+    bg: {
+      inner: "#f2c5bd",
+      mid: "#d98f82",
+      outer: "#9d4d50"
+    }
+  }
 };
+
 const ORDER = ["atropa", "rosea"];
 const STILLS = { atropa: stillViolet, rosea: stillRosea };
 
@@ -98,7 +119,11 @@ export default function Landing() {
 
   useEffect(() => {
     localStorage.setItem("bd-variety", variety);
-    document.documentElement.dataset.variety = variety; // the sign-in page dresses its garden to match
+    document.documentElement.dataset.variety = variety;
+    // Atropa is the violet dark mode; Rosea is the warm rose-and-honey light mode.
+    const theme = variety === "atropa" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("bd-theme", theme);
   }, [variety]);
   useEffect(preloadSprites, []);
   useEffect(() => {

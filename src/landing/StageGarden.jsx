@@ -8,10 +8,7 @@ import { SPRITES, LEAVES } from "./sprites";
 /* The sign-in page keeps a few specimens of the chosen variety drifting around its edges,
    with the same cursor repulsion as the landing. x / y in % of the viewport, s in px. */
 const ITEMS = [
-  { id: "s1", kind: "leaf", x: 3, y: 33, s: 96, view: 1 },
-  { id: "s2", x: 90, y: 29, s: 86, view: 0, flip: true },
-  { id: "s3", kind: "leaf", x: 91, y: 60, s: 110, view: 2, flip: true },
-  { id: "s4", x: 5, y: 63, s: 78, view: 3 },
+  { id: "s3", kind: "leaf", x: 91, y: 60, s: 110, view: 2, flip: true }
 ];
 const K = -14; // parallax, opposite to the cursor
 
