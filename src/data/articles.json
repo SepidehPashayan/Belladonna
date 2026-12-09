@@ -1,0 +1,83 @@
+[
+  {
+    "id": 108,
+    "owner": 101,
+    "title": "Unbiased employee performance evaluation using machine learning",
+    "authors": "الزویر",
+    "year": 2024,
+    "doi": "",
+    "cat": 1,
+    "link": "",
+    "pdfUrl": "https://e-tarjome.com/storage/panel/fileuploads/2024-05-11/1715413831_e-tarjome-e17733.pdf",
+    "status": "Queued",
+    "summary": "lovely ",
+    "notes": [
+      "I will raed it"
+    ],
+    "at": "2026-12-09T15:54:41.577Z"
+  },
+  {
+    "id": 1,
+    "owner": 1,
+    "title": "Attention Is All You Need",
+    "authors": "Vaswani et al.",
+    "year": 2017,
+    "doi": "10.48550/arXiv.1706.03762",
+    "cat": 1,
+    "link": "https://arxiv.org/abs/1706.03762",
+    "status": "Finished",
+    "summary": "The Transformer architecture drops recurrence and convolution and relies on attention alone, which makes training highly parallelisable.",
+    "notes": [
+      "Re-read the Multi-Head Attention section for the class presentation."
+    ],
+    "at": "2026-09-10T00:00:00.000Z",
+    "pdfUrl": ""
+  },
+  {
+    "id": 2,
+    "owner": 1,
+    "title": "OpenFlow: Enabling Innovation in Campus Networks",
+    "authors": "McKeown et al.",
+    "year": 2008,
+    "doi": "10.1145/1355734.1355746",
+    "cat": 2,
+    "link": "",
+    "status": "Reading",
+    "summary": "",
+    "notes": [],
+    "at": "2026-10-02T00:00:00.000Z",
+    "pdfUrl": ""
+  },
+  {
+    "id": 3,
+    "owner": 1,
+    "title": "The Part-Time Parliament",
+    "authors": "Leslie Lamport",
+    "year": 1998,
+    "doi": "",
+    "cat": 3,
+    "link": "",
+    "status": "Reading",
+    "summary": "",
+    "notes": [],
+    "at": "2026-10-20T00:00:00.000Z",
+    "pdfUrl": ""
+  },
+  {
+    "id": 4,
+    "owner": 2,
+    "title": "A Relational Model of Data for Large Shared Data Banks",
+    "authors": "E. F. Codd",
+    "year": 1970,
+    "doi": "10.1145/362384.362685",
+    "cat": 3,
+    "link": "",
+    "status": "Finished",
+    "summary": "Introduces the relational data model and explains data independence from the storage structure.",
+    "notes": [
+      "Private: review for the exam"
+    ],
+    "at": "2026-10-11T00:00:00.000Z",
+    "pdfUrl": ""
+  }
+]

@@ -1,5 +1,5 @@
+
 import { createContext, useContext, useRef, useState } from "react";
-import seedData from "./data/seed.json";
 
 export const STATUSES = ["Queued", "Reading", "Finished"];
 
@@ -14,6 +14,7 @@ export const SECTIONS = [
 ];
 
 const Ctx = createContext(null);
+
 export const useDB = () => useContext(Ctx);
 
 const clone = (value) => structuredClone(value);
@@ -32,27 +33,40 @@ const isValidHttpUrl = (value) => {
   }
 };
 
-const normalizeDB = (saved) => {
-  const base = clone(seedData);
+const normalizeDB = (saved = {}) => {
+  const data = saved && typeof saved === "object" ? saved : {};
 
-  if (!saved || typeof saved !== "object") return base;
+  const users = Array.isArray(data.users) ? data.users : [];
+  const cats = Array.isArray(data.cats) ? data.cats : [];
+
+  const articles = Array.isArray(data.articles)
+    ? data.articles.map((article) => ({
+        ...article,
+        pdfUrl: article.pdfUrl || "",
+        notes: Array.isArray(article.notes) ? article.notes : []
+      }))
+    : [];
+
+  const shares = Array.isArray(data.shares) ? data.shares : [];
+  const comments = Array.isArray(data.comments) ? data.comments : [];
+
+  const ids = [
+    ...users,
+    ...cats,
+    ...articles,
+    ...comments
+  ].map((item) => Number(item.id) || 0);
 
   return {
-    ...base,
-    ...saved,
-    users: Array.isArray(saved.users) ? saved.users : base.users,
-    cats: Array.isArray(saved.cats) ? saved.cats : base.cats,
-    articles: Array.isArray(saved.articles)
-      ? saved.articles.map((article) => ({
-          ...article,
-          pdfUrl: article.pdfUrl || "",
-          notes: Array.isArray(article.notes) ? article.notes : []
-        }))
-      : base.articles,
-    shares: Array.isArray(saved.shares) ? saved.shares : base.shares,
-    comments: Array.isArray(saved.comments) ? saved.comments : base.comments,
-    seq: Number.isInteger(saved.seq) ? saved.seq : base.seq,
-    session: saved.session ?? null
+    users,
+    cats,
+    articles,
+    shares,
+    comments,
+    seq: Number.isInteger(data.seq)
+      ? data.seq
+      : Math.max(100, ...ids),
+    session: data.session ?? null
   };
 };
 
@@ -60,14 +74,187 @@ export function Store({ children }) {
   const [db, setDb] = useState(() => {
     try {
       const saved = localStorage.getItem("bd-db-en");
-      return saved ? normalizeDB(JSON.parse(saved)) : clone(seedData);
+
+      return saved
+        ? normalizeDB(JSON.parse(saved))
+        : normalizeDB();
     } catch {
-      return clone(seedData);
+      return normalizeDB();
     }
   });
 
   const dbRef = useRef(db);
   dbRef.current = db;
+
+  const directoryRef = useRef(null);
+  const writeQueueRef = useRef(Promise.resolve());
+  const writeRevisionRef = useRef(0);
+
+  const [storageStatus, setStorageStatus] = useState("disconnected");
+  const [storageError, setStorageError] = useState("");
+
+  const readJsonFile = async (directory, filename, fallback) => {
+    try {
+      const fileHandle = await directory.getFileHandle(filename);
+      const file = await fileHandle.getFile();
+
+      return JSON.parse(await file.text());
+    } catch (error) {
+      if (error.name === "NotFoundError") {
+        return clone(fallback);
+      }
+
+      throw error;
+    }
+  };
+
+  const writeJsonFile = async (directory, filename, data) => {
+    const fileHandle = await directory.getFileHandle(filename, {
+      create: true
+    });
+
+    const writable = await fileHandle.createWritable();
+
+    try {
+      await writable.write(JSON.stringify(data, null, 2));
+      await writable.close();
+    } catch (error) {
+      await writable.abort().catch(() => {});
+      throw error;
+    }
+  };
+
+  const writeSnapshot = async (directory, data) => {
+    await writeJsonFile(directory, "users.json", data.users);
+    await writeJsonFile(directory, "articles.json", data.articles);
+    await writeJsonFile(directory, "categories.json", data.cats);
+    await writeJsonFile(directory, "comments.json", data.comments);
+    await writeJsonFile(directory, "shares.json", data.shares);
+
+    await writeJsonFile(directory, "config.json", {
+      seq: data.seq,
+      session: data.session
+    });
+  };
+
+  const queueWrite = (snapshot) => {
+    const directory = directoryRef.current;
+
+    if (!directory) return;
+
+    const revision = ++writeRevisionRef.current;
+
+    setStorageStatus("saving");
+    setStorageError("");
+
+    writeQueueRef.current = writeQueueRef.current
+      .catch(() => {})
+      .then(() => writeSnapshot(directory, snapshot))
+      .then(() => {
+        if (revision === writeRevisionRef.current) {
+          setStorageStatus("connected");
+          setStorageError("");
+        }
+      })
+      .catch((error) => {
+        if (revision === writeRevisionRef.current) {
+          setStorageStatus("error");
+          setStorageError(
+            error.message || "Could not save JSON files."
+          );
+        }
+      });
+  };
+
+  const connectDataFolder = async () => {
+    if (!window.showDirectoryPicker) {
+      const message =
+        "Your browser does not support direct JSON file access.";
+
+      setStorageError(message);
+      setStorageStatus("error");
+
+      return { error: message };
+    }
+
+    setStorageStatus("connecting");
+    setStorageError("");
+
+    try {
+      const directory = await window.showDirectoryPicker({
+        mode: "readwrite"
+      });
+
+      const hasLocalData =
+        localStorage.getItem("bd-db-en") !== null;
+
+      let next;
+
+      if (hasLocalData) {
+        next = normalizeDB(dbRef.current);
+      } else {
+        const [
+          users,
+          articles,
+          categories,
+          comments,
+          shares,
+          config
+        ] = await Promise.all([
+          readJsonFile(directory, "users.json", []),
+          readJsonFile(directory, "articles.json", []),
+          readJsonFile(directory, "categories.json", []),
+          readJsonFile(directory, "comments.json", []),
+          readJsonFile(directory, "shares.json", []),
+          readJsonFile(directory, "config.json", {
+            seq: 100,
+            session: null
+          })
+        ]);
+
+        next = normalizeDB({
+          users,
+          articles,
+          cats: categories,
+          comments,
+          shares,
+          seq: config?.seq,
+          session: config?.session
+        });
+      }
+
+      directoryRef.current = directory;
+
+      dbRef.current = next;
+      setDb(next);
+
+      localStorage.setItem("bd-db-en", JSON.stringify(next));
+
+      await writeSnapshot(directory, next);
+
+      setStorageStatus("connected");
+      setStorageError("");
+
+      return {};
+    } catch (error) {
+      if (error.name === "AbortError") {
+        setStorageStatus("disconnected");
+
+        return {
+          error: "Folder selection was cancelled."
+        };
+      }
+
+      setStorageStatus("error");
+
+      const message =
+        error.message || "Could not connect the JSON folder.";
+
+      setStorageError(message);
+
+      return { error: message };
+    }
+  };
 
   const commit = (next) => {
     dbRef.current = next;
@@ -76,8 +263,10 @@ export function Store({ children }) {
     try {
       localStorage.setItem("bd-db-en", JSON.stringify(next));
     } catch {
-      // Storage can be unavailable or full; the current session still works.
+      // Browser storage may be unavailable.
     }
+
+    queueWrite(next);
   };
 
   const run = (operation) => {
@@ -87,11 +276,14 @@ export function Store({ children }) {
     if (result?.error) return result;
 
     commit(next);
+
     return result || {};
   };
 
   const nextId = (data) => ++data.seq;
-  const me = db.users.find((user) => user.id === db.session) || null;
+
+  const me =
+    db.users.find((user) => user.id === db.session) || null;
 
   const owns = (article, userId = me?.id) =>
     Boolean(article && article.owner === userId);
@@ -99,7 +291,9 @@ export function Store({ children }) {
   const canSee = (article, userId = me?.id) =>
     owns(article, userId) ||
     db.shares.some(
-      (share) => share.art === article?.id && share.user === userId
+      (share) =>
+        share.art === article?.id &&
+        share.user === userId
     );
 
   const api = {
@@ -108,14 +302,23 @@ export function Store({ children }) {
     owns,
     canSee,
 
+    connectDataFolder,
+    storageStatus,
+    storageError,
+
     register: (username, email, password) =>
       run((data) => {
         const cleanUsername = String(username || "").trim();
         const cleanEmail = String(email || "").trim().toLowerCase();
         const cleanPassword = String(password || "");
 
-        if (cleanUsername.length < 3 || cleanUsername.length > 30) {
-          return { error: "Username must contain 3 to 30 characters." };
+        if (
+          cleanUsername.length < 3 ||
+          cleanUsername.length > 30
+        ) {
+          return {
+            error: "Username must contain 3 to 30 characters."
+          };
         }
 
         if (!isValidEmail(cleanEmail)) {
@@ -123,17 +326,22 @@ export function Store({ children }) {
         }
 
         if (cleanPassword.length < 8) {
-          return { error: "Password must contain at least 8 characters." };
+          return {
+            error: "Password must contain at least 8 characters."
+          };
         }
 
         const exists = data.users.some(
           (user) =>
             user.email.toLowerCase() === cleanEmail ||
-            user.username.toLowerCase() === cleanUsername.toLowerCase()
+            user.username.toLowerCase() ===
+              cleanUsername.toLowerCase()
         );
 
         if (exists) {
-          return { error: "This email or username is already registered." };
+          return {
+            error: "This email or username is already registered."
+          };
         }
 
         const id = nextId(data);
@@ -157,7 +365,9 @@ export function Store({ children }) {
         const cleanPassword = String(password || "");
 
         if (!isValidEmail(cleanEmail) || !cleanPassword) {
-          return { error: "Enter a valid email and password." };
+          return {
+            error: "Enter a valid email and password."
+          };
         }
 
         const user = data.users.find(
@@ -166,8 +376,15 @@ export function Store({ children }) {
             item.password === cleanPassword
         );
 
-        if (!user) return { error: "Incorrect email or password." };
-        if (!user.active) return { error: "This account has been deactivated." };
+        if (!user) {
+          return { error: "Incorrect email or password." };
+        }
+
+        if (!user.active) {
+          return {
+            error: "This account has been deactivated."
+          };
+        }
 
         data.session = user.id;
       }),
@@ -177,7 +394,9 @@ export function Store({ children }) {
         const user = data.users.find((item) => item.id === id);
 
         if (!user || !user.active) {
-          return { error: "This account is unavailable." };
+          return {
+            error: "This account is unavailable."
+          };
         }
 
         data.session = id;
@@ -191,7 +410,9 @@ export function Store({ children }) {
     saveArticle: (form, id) =>
       run((data) => {
         if (!me || me.role !== "user") {
-          return { error: "Only signed-in users can manage articles." };
+          return {
+            error: "Only signed-in users can manage articles."
+          };
         }
 
         const title = String(form.title || "").trim();
@@ -207,11 +428,15 @@ export function Store({ children }) {
         }
 
         if (title.length > 200) {
-          return { error: "Title cannot exceed 200 characters." };
+          return {
+            error: "Title cannot exceed 200 characters."
+          };
         }
 
         if (authors.length > 150) {
-          return { error: "Authors cannot exceed 150 characters." };
+          return {
+            error: "Authors cannot exceed 150 characters."
+          };
         }
 
         if (
@@ -231,7 +456,9 @@ export function Store({ children }) {
         }
 
         if (!isValidHttpUrl(link) || !isValidHttpUrl(pdfUrl)) {
-          return { error: "Links must be valid HTTP or HTTPS URLs." };
+          return {
+            error: "Links must be valid HTTP or HTTPS URLs."
+          };
         }
 
         const duplicate = data.articles.some(
@@ -239,11 +466,14 @@ export function Store({ children }) {
             article.owner === data.session &&
             article.id !== id &&
             doi &&
-            String(article.doi || "").toLowerCase() === doi.toLowerCase()
+            String(article.doi || "").toLowerCase() ===
+              doi.toLowerCase()
         );
 
         if (duplicate) {
-          return { error: "You have already registered this DOI." };
+          return {
+            error: "You have already registered this DOI."
+          };
         }
 
         const fields = {
@@ -258,11 +488,15 @@ export function Store({ children }) {
 
         if (id) {
           const article = data.articles.find(
-            (item) => item.id === id && item.owner === data.session
+            (item) =>
+              item.id === id &&
+              item.owner === data.session
           );
 
           if (!article) {
-            return { error: "Article not found or access denied." };
+            return {
+              error: "Article not found or access denied."
+            };
           }
 
           Object.assign(article, fields);
@@ -282,40 +516,60 @@ export function Store({ children }) {
     deleteArticle: (id) =>
       run((data) => {
         const article = data.articles.find(
-          (item) => item.id === id && item.owner === data.session
+          (item) =>
+            item.id === id &&
+            item.owner === data.session
         );
 
         if (!article) {
-          return { error: "Article not found or access denied." };
+          return {
+            error: "Article not found or access denied."
+          };
         }
 
-        data.articles = data.articles.filter((item) => item.id !== id);
-        data.shares = data.shares.filter((share) => share.art !== id);
-        data.comments = data.comments.filter((comment) => comment.art !== id);
+        data.articles = data.articles.filter(
+          (item) => item.id !== id
+        );
+
+        data.shares = data.shares.filter(
+          (share) => share.art !== id
+        );
+
+        data.comments = data.comments.filter(
+          (comment) => comment.art !== id
+        );
       }),
 
     patchArticle: (id, patch) =>
       run((data) => {
         const article = data.articles.find(
-          (item) => item.id === id && item.owner === data.session
+          (item) =>
+            item.id === id &&
+            item.owner === data.session
         );
 
         if (!article) {
-          return { error: "Article not found or access denied." };
+          return {
+            error: "Article not found or access denied."
+          };
         }
 
         if (
           patch.status !== undefined &&
           !STATUSES.includes(patch.status)
         ) {
-          return { error: "Select a valid reading status." };
+          return {
+            error: "Select a valid reading status."
+          };
         }
 
         if (
           patch.summary !== undefined &&
           String(patch.summary).length > 10000
         ) {
-          return { error: "Summary cannot exceed 10000 characters." };
+          return {
+            error: "Summary cannot exceed 10000 characters."
+          };
         }
 
         if (patch.status !== undefined) {
@@ -330,17 +584,23 @@ export function Store({ children }) {
     addNote: (id, text) =>
       run((data) => {
         const article = data.articles.find(
-          (item) => item.id === id && item.owner === data.session
+          (item) =>
+            item.id === id &&
+            item.owner === data.session
         );
 
         const value = String(text || "").trim();
 
         if (!article) {
-          return { error: "Article not found or access denied." };
+          return {
+            error: "Article not found or access denied."
+          };
         }
 
         if (!value || value.length > 2000) {
-          return { error: "A note must contain 1 to 2000 characters." };
+          return {
+            error: "A note must contain 1 to 2000 characters."
+          };
         }
 
         article.notes.push(value);
@@ -349,7 +609,9 @@ export function Store({ children }) {
     delNote: (id, index) =>
       run((data) => {
         const article = data.articles.find(
-          (item) => item.id === id && item.owner === data.session
+          (item) =>
+            item.id === id &&
+            item.owner === data.session
         );
 
         if (
@@ -367,17 +629,25 @@ export function Store({ children }) {
     share: (id, recipient) =>
       run((data) => {
         const article = data.articles.find(
-          (item) => item.id === id && item.owner === data.session
+          (item) =>
+            item.id === id &&
+            item.owner === data.session
         );
 
         if (!article) {
-          return { error: "Article not found or access denied." };
+          return {
+            error: "Article not found or access denied."
+          };
         }
 
-        const value = String(recipient || "").trim().toLowerCase();
+        const value = String(recipient || "")
+          .trim()
+          .toLowerCase();
 
         if (!value) {
-          return { error: "Enter a username or email address." };
+          return {
+            error: "Enter a username or email address."
+          };
         }
 
         const user = data.users.find(
@@ -387,19 +657,27 @@ export function Store({ children }) {
         );
 
         if (!user || !user.active || user.role !== "user") {
-          return { error: "No active user matches that name or email." };
+          return {
+            error: "No active user matches that name or email."
+          };
         }
 
         if (user.id === data.session) {
-          return { error: "You cannot share an article with yourself." };
+          return {
+            error: "You cannot share an article with yourself."
+          };
         }
 
         if (
           data.shares.some(
-            (item) => item.art === id && item.user === user.id
+            (item) =>
+              item.art === id &&
+              item.user === user.id
           )
         ) {
-          return { error: "This article is already shared with that user." };
+          return {
+            error: "This article is already shared with that user."
+          };
         }
 
         data.shares.push({
@@ -412,15 +690,20 @@ export function Store({ children }) {
     unshare: (id, userId) =>
       run((data) => {
         const article = data.articles.find(
-          (item) => item.id === id && item.owner === data.session
+          (item) =>
+            item.id === id &&
+            item.owner === data.session
         );
 
         if (!article) {
-          return { error: "Article not found or access denied." };
+          return {
+            error: "Article not found or access denied."
+          };
         }
 
         data.shares = data.shares.filter(
-          (share) => !(share.art === id && share.user === userId)
+          (share) =>
+            !(share.art === id && share.user === userId)
         );
       }),
 
@@ -442,24 +725,35 @@ export function Store({ children }) {
           );
 
         if (!allowed) {
-          return { error: "You do not have access to this article." };
+          return {
+            error: "You do not have access to this article."
+          };
         }
 
         const value = String(text || "").trim();
 
         if (!value || value.length > 1000) {
-          return { error: "A comment must contain 1 to 1000 characters." };
+          return {
+            error: "A comment must contain 1 to 1000 characters."
+          };
         }
 
         if (!SECTIONS.includes(section)) {
-          return { error: "Select a valid article section." };
+          return {
+            error: "Select a valid article section."
+          };
         }
 
         if (
           page !== "" &&
-          (!Number.isInteger(Number(page)) || Number(page) < 1)
+          (
+            !Number.isInteger(Number(page)) ||
+            Number(page) < 1
+          )
         ) {
-          return { error: "Page number must be a positive integer." };
+          return {
+            error: "Page number must be a positive integer."
+          };
         }
 
         data.comments.push({
@@ -475,16 +769,22 @@ export function Store({ children }) {
 
     editComment: (id, text) =>
       run((data) => {
-        const comment = data.comments.find((item) => item.id === id);
+        const comment = data.comments.find(
+          (item) => item.id === id
+        );
 
         if (!comment || comment.author !== data.session) {
-          return { error: "Comment not found or access denied." };
+          return {
+            error: "Comment not found or access denied."
+          };
         }
 
         const value = String(text || "").trim();
 
         if (!value || value.length > 1000) {
-          return { error: "A comment must contain 1 to 1000 characters." };
+          return {
+            error: "A comment must contain 1 to 1000 characters."
+          };
         }
 
         comment.text = value;
@@ -492,7 +792,10 @@ export function Store({ children }) {
 
     delComment: (id) =>
       run((data) => {
-        const comment = data.comments.find((item) => item.id === id);
+        const comment = data.comments.find(
+          (item) => item.id === id
+        );
+
         const article = data.articles.find(
           (item) => item.id === comment?.art
         );
@@ -505,10 +808,14 @@ export function Store({ children }) {
             me?.role !== "admin"
           )
         ) {
-          return { error: "Comment not found or access denied." };
+          return {
+            error: "Comment not found or access denied."
+          };
         }
 
-        data.comments = data.comments.filter((item) => item.id !== id);
+        data.comments = data.comments.filter(
+          (item) => item.id !== id
+        );
       }),
 
     toggleUser: (id) =>
@@ -517,14 +824,18 @@ export function Store({ children }) {
           return { error: "Admin access required." };
         }
 
-        const user = data.users.find((item) => item.id === id);
+        const user = data.users.find(
+          (item) => item.id === id
+        );
 
         if (!user) {
           return { error: "User not found." };
         }
 
         if (user.id === data.session) {
-          return { error: "You cannot deactivate your own account." };
+          return {
+            error: "You cannot deactivate your own account."
+          };
         }
 
         user.active = !user.active;
@@ -539,15 +850,20 @@ export function Store({ children }) {
         const value = String(name || "").trim();
 
         if (!value || value.length > 50) {
-          return { error: "Category name must contain 1 to 50 characters." };
+          return {
+            error: "Category name must contain 1 to 50 characters."
+          };
         }
 
         if (
           data.cats.some(
-            (item) => item.name.toLowerCase() === value.toLowerCase()
+            (item) =>
+              item.name.toLowerCase() === value.toLowerCase()
           )
         ) {
-          return { error: "This category already exists." };
+          return {
+            error: "This category already exists."
+          };
         }
 
         data.cats.push({
@@ -564,13 +880,20 @@ export function Store({ children }) {
 
         if (data.articles.some((item) => item.cat === id)) {
           return {
-            error: "This category still has articles and cannot be deleted."
+            error:
+              "This category still has articles and cannot be deleted."
           };
         }
 
-        data.cats = data.cats.filter((item) => item.id !== id);
+        data.cats = data.cats.filter(
+          (item) => item.id !== id
+        );
       })
   };
 
-  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+    </Ctx.Provider>
+  );
 }

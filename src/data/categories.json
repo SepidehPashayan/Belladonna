@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "Machine Learning"
+  },
+  {
+    "id": 2,
+    "name": "Computer Networks"
+  },
+  {
+    "id": 3,
+    "name": "Databases"
+  },
+  {
+    "id": 4,
+    "name": "Web Design"
+  }
+]

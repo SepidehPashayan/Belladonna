@@ -287,7 +287,13 @@ const FlowerLine = () => (
 );
 
 function Layout() {
-  const { me, logout } = useDB();
+  const {
+  me,
+  logout,
+  connectDataFolder,
+  storageStatus,
+  storageError
+} = useDB();
   const { pathname } = useLocation();
   const nav = useNavigate();
 
@@ -351,6 +357,39 @@ function Layout() {
       )}
 
       <header className="top">
+        <div className="json-storage">
+          <button
+            className="btn ghost sm"
+            type="button"
+            onClick={connectDataFolder}
+            disabled={
+              storageStatus === "connecting" ||
+              storageStatus === "saving"
+            }
+          >
+            {storageStatus === "connecting"
+              ? "Connecting..."
+              : storageStatus === "saving"
+              ? "Saving JSON..."
+              : storageStatus === "connected"
+              ? "Reconnect JSON folder"
+              : "Connect JSON folder"}
+          </button>
+
+          <span
+            className="small muted"
+            role="status"
+            title={storageError || ""}
+          >
+            {storageStatus === "connected"
+              ? "JSON connected"
+              : storageStatus === "saving"
+              ? "Saving..."
+              : storageStatus === "error"
+              ? "Save error"
+              : ""}
+          </span>
+        </div>
         <Link to="/library" className="brand">
           <img src={flower} alt="" />
           <b>Belladonna</b>
