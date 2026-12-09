@@ -1,89 +1,576 @@
-// Mock data layer: every rule here mirrors the business rules (BR-*) of phase 1.
-// Later phases: replace these functions with calls to the FastAPI backend.
 import { createContext, useContext, useRef, useState } from "react";
+import seedData from "./data/seed.json";
 
 export const STATUSES = ["Queued", "Reading", "Finished"];
-export const SECTIONS = ["Whole article", "Abstract", "Introduction", "Methods", "Results", "Discussion & conclusion", "Other"];
-const d = (s) => new Date(s).toISOString();
-const SEED = {
-  seq: 100,
-  users: [
-    { id: 1, username: "Sepideh", email: "user@belladonna.dev", password: "12345678", role: "user", active: true, at: d("2026-08-12") },
-    { id: 2, username: "Arian", email: "ario@belladonna.dev", password: "12345678", role: "user", active: true, at: d("2026-09-03") },
-    { id: 3, username: "Admin", email: "admin@belladonna.dev", password: "admin1234", role: "admin", active: true, at: d("2026-08-01") },
-  ],
-  cats: [{ id: 1, name: "Machine Learning" }, { id: 2, name: "Computer Networks" }, { id: 3, name: "Databases" }, { id: 4, name: "Web Design" }],
-  articles: [
-    { id: 1, owner: 1, title: "Attention Is All You Need", authors: "Vaswani et al.", year: 2017, doi: "10.48550/arXiv.1706.03762", cat: 1, link: "https://arxiv.org/abs/1706.03762", status: "Finished", summary: "The Transformer architecture drops recurrence and convolution and relies on attention alone, which makes training highly parallelisable.", notes: ["Re-read the Multi-Head Attention section for the class presentation."], at: d("2026-09-10") },
-    { id: 2, owner: 1, title: "OpenFlow: Enabling Innovation in Campus Networks", authors: "McKeown et al.", year: 2008, doi: "10.1145/1355734.1355746", cat: 2, link: "", status: "Reading", summary: "", notes: [], at: d("2026-10-02") },
-    { id: 3, owner: 1, title: "The Part-Time Parliament", authors: "Leslie Lamport", year: 1998, doi: "", cat: 3, link: "", status: "Queued", summary: "", notes: [], at: d("2026-10-20") },
-    { id: 4, owner: 2, title: "A Relational Model of Data for Large Shared Data Banks", authors: "E. F. Codd", year: 1970, doi: "10.1145/362384.362685", cat: 3, link: "", status: "Finished", summary: "Introduces the relational data model and explains data independence from the storage structure.", notes: ["Private: review for the exam"], at: d("2026-10-11") },
-  ],
-  shares: [{ art: 4, user: 1, at: d("2026-10-25") }],
-  comments: [{ id: 1, art: 4, author: 1, section: "Abstract", page: "", text: "The idea of data independence is explained very well.", at: d("2026-10-26") }],
-  session: null,
-};
+
+export const SECTIONS = [
+  "Whole article",
+  "Abstract",
+  "Introduction",
+  "Methods",
+  "Results",
+  "Discussion & conclusion",
+  "Other"
+];
 
 const Ctx = createContext(null);
 export const useDB = () => useContext(Ctx);
 
+const clone = (value) => structuredClone(value);
+
+const isValidEmail = (value) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+const isValidHttpUrl = (value) => {
+  if (!value) return true;
+
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const normalizeDB = (saved) => {
+  const base = clone(seedData);
+
+  if (!saved || typeof saved !== "object") return base;
+
+  return {
+    ...base,
+    ...saved,
+    users: Array.isArray(saved.users) ? saved.users : base.users,
+    cats: Array.isArray(saved.cats) ? saved.cats : base.cats,
+    articles: Array.isArray(saved.articles)
+      ? saved.articles.map((article) => ({
+          ...article,
+          pdfUrl: article.pdfUrl || "",
+          notes: Array.isArray(article.notes) ? article.notes : []
+        }))
+      : base.articles,
+    shares: Array.isArray(saved.shares) ? saved.shares : base.shares,
+    comments: Array.isArray(saved.comments) ? saved.comments : base.comments,
+    seq: Number.isInteger(saved.seq) ? saved.seq : base.seq,
+    session: saved.session ?? null
+  };
+};
+
 export function Store({ children }) {
   const [db, setDb] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("bd-db-en")) || SEED; } catch { return SEED; }
+    try {
+      const saved = localStorage.getItem("bd-db-en");
+      return saved ? normalizeDB(JSON.parse(saved)) : clone(seedData);
+    } catch {
+      return clone(seedData);
+    }
   });
-  const ref = useRef(db); ref.current = db;
-  const commit = (n) => { ref.current = n; setDb(n); try { localStorage.setItem("bd-db-en", JSON.stringify(n)); } catch {} };
-  const run = (fn) => { const n = structuredClone(ref.current); const r = fn(n); if (r?.error) return r; commit(n); return r || {}; };
-  const nid = (n) => ++n.seq;
-  const me = db.users.find((u) => u.id === db.session) || null;
-  const owns = (a, uid = me?.id) => a.owner === uid;
-  const canSee = (a, uid = me?.id) => owns(a, uid) || db.shares.some((s) => s.art === a.id && s.user === uid);
+
+  const dbRef = useRef(db);
+  dbRef.current = db;
+
+  const commit = (next) => {
+    dbRef.current = next;
+    setDb(next);
+
+    try {
+      localStorage.setItem("bd-db-en", JSON.stringify(next));
+    } catch {
+      // Storage can be unavailable or full; the current session still works.
+    }
+  };
+
+  const run = (operation) => {
+    const next = clone(dbRef.current);
+    const result = operation(next);
+
+    if (result?.error) return result;
+
+    commit(next);
+    return result || {};
+  };
+
+  const nextId = (data) => ++data.seq;
+  const me = db.users.find((user) => user.id === db.session) || null;
+
+  const owns = (article, userId = me?.id) =>
+    Boolean(article && article.owner === userId);
+
+  const canSee = (article, userId = me?.id) =>
+    owns(article, userId) ||
+    db.shares.some(
+      (share) => share.art === article?.id && share.user === userId
+    );
 
   const api = {
-    db, me, owns, canSee,
-    register: (username, email, password) => run((n) => {
-      if (!username.trim() || !/^\S+@\S+\.\S+$/.test(email)) return { error: "Enter a valid username and email." };
-      if (password.length < 8) return { error: "Password must be at least 8 characters." };
-      if (n.users.some((u) => u.email === email || u.username === username)) return { error: "This email or username is already registered." };
-      const id = nid(n); n.users.push({ id, username, email, password, role: "user", active: true, at: new Date().toISOString() }); n.session = id;
-    }),
-    login: (email, password) => run((n) => {
-      const u = n.users.find((x) => x.email === email && x.password === password);
-      if (!u) return { error: "Incorrect email or password." };
-      if (!u.active) return { error: "This account has been deactivated." };
-      n.session = u.id;
-    }),
-    loginAs: (id) => run((n) => { const u = n.users.find((x) => x.id === id); if (!u || !u.active) return { error: "This account is unavailable." }; n.session = id; }),
-    logout: () => run((n) => { n.session = null; }),
-    saveArticle: (f, id) => run((n) => {
-      if (!f.title.trim() || !f.authors.trim() || !f.year || !f.cat) return { error: "Title, authors, year and category are required." };
-      const doi = f.doi.trim().toLowerCase();
-      if (doi && n.articles.some((a) => a.owner === n.session && a.id !== id && a.doi.toLowerCase() === doi)) return { error: "You have already registered this DOI." };
-      if (id) Object.assign(n.articles.find((a) => a.id === id), { ...f, doi: f.doi.trim(), year: +f.year, cat: +f.cat });
-      else n.articles.unshift({ id: nid(n), owner: n.session, ...f, doi: f.doi.trim(), year: +f.year, cat: +f.cat, status: STATUSES[0], summary: "", notes: [], at: new Date().toISOString() });
-    }),
-    // BR-17: deleting an article cascades to shares and comments
-    deleteArticle: (id) => run((n) => { n.articles = n.articles.filter((a) => a.id !== id); n.shares = n.shares.filter((s) => s.art !== id); n.comments = n.comments.filter((c) => c.art !== id); }),
-    patchArticle: (id, p) => run((n) => Object.assign(n.articles.find((a) => a.id === id), p)),
-    addNote: (id, t) => run((n) => { n.articles.find((a) => a.id === id).notes.push(t); }),
-    delNote: (id, i) => run((n) => { n.articles.find((a) => a.id === id).notes.splice(i, 1); }),
-    share: (id, who) => run((n) => {
-      const u = n.users.find((x) => x.email === who.trim() || x.username === who.trim());
-      if (!u || !u.active || u.role !== "user") return { error: "No active user matches that name or email." };
-      if (u.id === n.session) return { error: "You can't share an article with yourself." };
-      if (n.shares.some((s) => s.art === id && s.user === u.id)) return { error: "This article is already shared with that user." };
-      n.shares.push({ art: id, user: u.id, at: new Date().toISOString() });
-    }),
-    unshare: (id, uid) => run((n) => { n.shares = n.shares.filter((s) => !(s.art === id && s.user === uid)); }),
-    comment: (art, section, page, text) => run((n) => {
-      if (!text.trim() || text.length > 1000) return { error: "A comment must be between 1 and 1000 characters." };
-      n.comments.push({ id: nid(n), art, author: n.session, section, page, text: text.trim(), at: new Date().toISOString() });
-    }),
-    editComment: (id, text) => run((n) => { n.comments.find((c) => c.id === id).text = text; }),
-    delComment: (id) => run((n) => { n.comments = n.comments.filter((c) => c.id !== id); }),
-    toggleUser: (id) => run((n) => { const u = n.users.find((x) => x.id === id); if (u.id === n.session) return { error: "You can't deactivate your own account." }; u.active = !u.active; }),
-    addCat: (name) => run((n) => { if (!name.trim() || n.cats.some((c) => c.name === name.trim())) return { error: "Category name is empty or already exists." }; n.cats.push({ id: nid(n), name: name.trim() }); }),
-    delCat: (id) => run((n) => { if (n.articles.some((a) => a.cat === id)) return { error: "This category still has articles and can't be deleted." }; n.cats = n.cats.filter((c) => c.id !== id); }),
+    db,
+    me,
+    owns,
+    canSee,
+
+    register: (username, email, password) =>
+      run((data) => {
+        const cleanUsername = String(username || "").trim();
+        const cleanEmail = String(email || "").trim().toLowerCase();
+        const cleanPassword = String(password || "");
+
+        if (cleanUsername.length < 3 || cleanUsername.length > 30) {
+          return { error: "Username must contain 3 to 30 characters." };
+        }
+
+        if (!isValidEmail(cleanEmail)) {
+          return { error: "Enter a valid email address." };
+        }
+
+        if (cleanPassword.length < 8) {
+          return { error: "Password must contain at least 8 characters." };
+        }
+
+        const exists = data.users.some(
+          (user) =>
+            user.email.toLowerCase() === cleanEmail ||
+            user.username.toLowerCase() === cleanUsername.toLowerCase()
+        );
+
+        if (exists) {
+          return { error: "This email or username is already registered." };
+        }
+
+        const id = nextId(data);
+
+        data.users.push({
+          id,
+          username: cleanUsername,
+          email: cleanEmail,
+          password: cleanPassword,
+          role: "user",
+          active: true,
+          at: new Date().toISOString()
+        });
+
+        data.session = id;
+      }),
+
+    login: (email, password) =>
+      run((data) => {
+        const cleanEmail = String(email || "").trim().toLowerCase();
+        const cleanPassword = String(password || "");
+
+        if (!isValidEmail(cleanEmail) || !cleanPassword) {
+          return { error: "Enter a valid email and password." };
+        }
+
+        const user = data.users.find(
+          (item) =>
+            item.email.toLowerCase() === cleanEmail &&
+            item.password === cleanPassword
+        );
+
+        if (!user) return { error: "Incorrect email or password." };
+        if (!user.active) return { error: "This account has been deactivated." };
+
+        data.session = user.id;
+      }),
+
+    loginAs: (id) =>
+      run((data) => {
+        const user = data.users.find((item) => item.id === id);
+
+        if (!user || !user.active) {
+          return { error: "This account is unavailable." };
+        }
+
+        data.session = id;
+      }),
+
+    logout: () =>
+      run((data) => {
+        data.session = null;
+      }),
+
+    saveArticle: (form, id) =>
+      run((data) => {
+        if (!me || me.role !== "user") {
+          return { error: "Only signed-in users can manage articles." };
+        }
+
+        const title = String(form.title || "").trim();
+        const authors = String(form.authors || "").trim();
+        const doi = String(form.doi || "").trim();
+        const link = String(form.link || "").trim();
+        const pdfUrl = String(form.pdfUrl || "").trim();
+        const year = Number(form.year);
+        const cat = Number(form.cat);
+
+        if (!title || !authors) {
+          return { error: "Title and authors are required." };
+        }
+
+        if (title.length > 200) {
+          return { error: "Title cannot exceed 200 characters." };
+        }
+
+        if (authors.length > 150) {
+          return { error: "Authors cannot exceed 150 characters." };
+        }
+
+        if (
+          !Number.isInteger(year) ||
+          year < 1500 ||
+          year > new Date().getFullYear()
+        ) {
+          return { error: "Enter a valid publication year." };
+        }
+
+        if (!data.cats.some((category) => category.id === cat)) {
+          return { error: "Select a valid category." };
+        }
+
+        if (doi && !/^10\.\d{4,9}\/\S+$/i.test(doi)) {
+          return { error: "Enter a valid DOI." };
+        }
+
+        if (!isValidHttpUrl(link) || !isValidHttpUrl(pdfUrl)) {
+          return { error: "Links must be valid HTTP or HTTPS URLs." };
+        }
+
+        const duplicate = data.articles.some(
+          (article) =>
+            article.owner === data.session &&
+            article.id !== id &&
+            doi &&
+            String(article.doi || "").toLowerCase() === doi.toLowerCase()
+        );
+
+        if (duplicate) {
+          return { error: "You have already registered this DOI." };
+        }
+
+        const fields = {
+          title,
+          authors,
+          year,
+          doi,
+          cat,
+          link,
+          pdfUrl
+        };
+
+        if (id) {
+          const article = data.articles.find(
+            (item) => item.id === id && item.owner === data.session
+          );
+
+          if (!article) {
+            return { error: "Article not found or access denied." };
+          }
+
+          Object.assign(article, fields);
+        } else {
+          data.articles.unshift({
+            id: nextId(data),
+            owner: data.session,
+            ...fields,
+            status: STATUSES[0],
+            summary: "",
+            notes: [],
+            at: new Date().toISOString()
+          });
+        }
+      }),
+
+    deleteArticle: (id) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === id && item.owner === data.session
+        );
+
+        if (!article) {
+          return { error: "Article not found or access denied." };
+        }
+
+        data.articles = data.articles.filter((item) => item.id !== id);
+        data.shares = data.shares.filter((share) => share.art !== id);
+        data.comments = data.comments.filter((comment) => comment.art !== id);
+      }),
+
+    patchArticle: (id, patch) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === id && item.owner === data.session
+        );
+
+        if (!article) {
+          return { error: "Article not found or access denied." };
+        }
+
+        if (
+          patch.status !== undefined &&
+          !STATUSES.includes(patch.status)
+        ) {
+          return { error: "Select a valid reading status." };
+        }
+
+        if (
+          patch.summary !== undefined &&
+          String(patch.summary).length > 10000
+        ) {
+          return { error: "Summary cannot exceed 10000 characters." };
+        }
+
+        if (patch.status !== undefined) {
+          article.status = patch.status;
+        }
+
+        if (patch.summary !== undefined) {
+          article.summary = String(patch.summary);
+        }
+      }),
+
+    addNote: (id, text) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === id && item.owner === data.session
+        );
+
+        const value = String(text || "").trim();
+
+        if (!article) {
+          return { error: "Article not found or access denied." };
+        }
+
+        if (!value || value.length > 2000) {
+          return { error: "A note must contain 1 to 2000 characters." };
+        }
+
+        article.notes.push(value);
+      }),
+
+    delNote: (id, index) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === id && item.owner === data.session
+        );
+
+        if (
+          !article ||
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= article.notes.length
+        ) {
+          return { error: "Note not found." };
+        }
+
+        article.notes.splice(index, 1);
+      }),
+
+    share: (id, recipient) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === id && item.owner === data.session
+        );
+
+        if (!article) {
+          return { error: "Article not found or access denied." };
+        }
+
+        const value = String(recipient || "").trim().toLowerCase();
+
+        if (!value) {
+          return { error: "Enter a username or email address." };
+        }
+
+        const user = data.users.find(
+          (item) =>
+            item.email.toLowerCase() === value ||
+            item.username.toLowerCase() === value
+        );
+
+        if (!user || !user.active || user.role !== "user") {
+          return { error: "No active user matches that name or email." };
+        }
+
+        if (user.id === data.session) {
+          return { error: "You cannot share an article with yourself." };
+        }
+
+        if (
+          data.shares.some(
+            (item) => item.art === id && item.user === user.id
+          )
+        ) {
+          return { error: "This article is already shared with that user." };
+        }
+
+        data.shares.push({
+          art: id,
+          user: user.id,
+          at: new Date().toISOString()
+        });
+      }),
+
+    unshare: (id, userId) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === id && item.owner === data.session
+        );
+
+        if (!article) {
+          return { error: "Article not found or access denied." };
+        }
+
+        data.shares = data.shares.filter(
+          (share) => !(share.art === id && share.user === userId)
+        );
+      }),
+
+    comment: (articleId, section, page, text) =>
+      run((data) => {
+        const article = data.articles.find(
+          (item) => item.id === articleId
+        );
+
+        const allowed =
+          article &&
+          (
+            article.owner === data.session ||
+            data.shares.some(
+              (share) =>
+                share.art === articleId &&
+                share.user === data.session
+            )
+          );
+
+        if (!allowed) {
+          return { error: "You do not have access to this article." };
+        }
+
+        const value = String(text || "").trim();
+
+        if (!value || value.length > 1000) {
+          return { error: "A comment must contain 1 to 1000 characters." };
+        }
+
+        if (!SECTIONS.includes(section)) {
+          return { error: "Select a valid article section." };
+        }
+
+        if (
+          page !== "" &&
+          (!Number.isInteger(Number(page)) || Number(page) < 1)
+        ) {
+          return { error: "Page number must be a positive integer." };
+        }
+
+        data.comments.push({
+          id: nextId(data),
+          art: articleId,
+          author: data.session,
+          section,
+          page,
+          text: value,
+          at: new Date().toISOString()
+        });
+      }),
+
+    editComment: (id, text) =>
+      run((data) => {
+        const comment = data.comments.find((item) => item.id === id);
+
+        if (!comment || comment.author !== data.session) {
+          return { error: "Comment not found or access denied." };
+        }
+
+        const value = String(text || "").trim();
+
+        if (!value || value.length > 1000) {
+          return { error: "A comment must contain 1 to 1000 characters." };
+        }
+
+        comment.text = value;
+      }),
+
+    delComment: (id) =>
+      run((data) => {
+        const comment = data.comments.find((item) => item.id === id);
+        const article = data.articles.find(
+          (item) => item.id === comment?.art
+        );
+
+        if (
+          !comment ||
+          (
+            comment.author !== data.session &&
+            article?.owner !== data.session &&
+            me?.role !== "admin"
+          )
+        ) {
+          return { error: "Comment not found or access denied." };
+        }
+
+        data.comments = data.comments.filter((item) => item.id !== id);
+      }),
+
+    toggleUser: (id) =>
+      run((data) => {
+        if (me?.role !== "admin") {
+          return { error: "Admin access required." };
+        }
+
+        const user = data.users.find((item) => item.id === id);
+
+        if (!user) {
+          return { error: "User not found." };
+        }
+
+        if (user.id === data.session) {
+          return { error: "You cannot deactivate your own account." };
+        }
+
+        user.active = !user.active;
+      }),
+
+    addCat: (name) =>
+      run((data) => {
+        if (me?.role !== "admin") {
+          return { error: "Admin access required." };
+        }
+
+        const value = String(name || "").trim();
+
+        if (!value || value.length > 50) {
+          return { error: "Category name must contain 1 to 50 characters." };
+        }
+
+        if (
+          data.cats.some(
+            (item) => item.name.toLowerCase() === value.toLowerCase()
+          )
+        ) {
+          return { error: "This category already exists." };
+        }
+
+        data.cats.push({
+          id: nextId(data),
+          name: value
+        });
+      }),
+
+    delCat: (id) =>
+      run((data) => {
+        if (me?.role !== "admin") {
+          return { error: "Admin access required." };
+        }
+
+        if (data.articles.some((item) => item.cat === id)) {
+          return {
+            error: "This category still has articles and cannot be deleted."
+          };
+        }
+
+        data.cats = data.cats.filter((item) => item.id !== id);
+      })
   };
+
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
