@@ -1,4 +1,3 @@
-
 import { createContext, useContext, useRef, useState } from "react";
 
 export const STATUSES = ["Queued", "Reading", "Finished"];
@@ -97,8 +96,9 @@ export function Store({ children }) {
     try {
       const fileHandle = await directory.getFileHandle(filename);
       const file = await fileHandle.getFile();
+      const text = (await file.text()).trim();
 
-      return JSON.parse(await file.text());
+      return text ? JSON.parse(text) : clone(fallback);
     } catch (error) {
       if (error.name === "NotFoundError") {
         return clone(fallback);
@@ -185,50 +185,72 @@ export function Store({ children }) {
         mode: "readwrite"
       });
 
-      const hasLocalData =
-        localStorage.getItem("bd-db-en") !== null;
+      const [
+        users,
+        articles,
+        categories,
+        comments,
+        shares,
+        config
+      ] = await Promise.all([
+        readJsonFile(directory, "users.json", []),
+        readJsonFile(directory, "articles.json", []),
+        readJsonFile(directory, "categories.json", []),
+        readJsonFile(directory, "comments.json", []),
+        readJsonFile(directory, "shares.json", []),
+        readJsonFile(directory, "config.json", {
+          seq: 100,
+          session: null
+        })
+      ]);
 
-      let next;
+      const folderHasData =
+        users.length > 0 ||
+        articles.length > 0 ||
+        categories.length > 0 ||
+        comments.length > 0 ||
+        shares.length > 0;
 
-      if (hasLocalData) {
-        next = normalizeDB(dbRef.current);
-      } else {
-        const [
-          users,
-          articles,
-          categories,
-          comments,
-          shares,
-          config
-        ] = await Promise.all([
-          readJsonFile(directory, "users.json", []),
-          readJsonFile(directory, "articles.json", []),
-          readJsonFile(directory, "categories.json", []),
-          readJsonFile(directory, "comments.json", []),
-          readJsonFile(directory, "shares.json", []),
-          readJsonFile(directory, "config.json", {
-            seq: 100,
-            session: null
+      const currentNormalized = normalizeDB(dbRef.current);
+      const currentHasData =
+        currentNormalized.users.length > 0 ||
+        currentNormalized.articles.length > 0 ||
+        currentNormalized.cats.length > 0 ||
+        currentNormalized.comments.length > 0 ||
+        currentNormalized.shares.length > 0;
+
+      const next = folderHasData
+        ? normalizeDB({
+            users,
+            articles,
+            cats: categories,
+            comments,
+            shares,
+            seq: config?.seq,
+            session: config?.session
           })
-        ]);
-
-        next = normalizeDB({
-          users,
-          articles,
-          cats: categories,
-          comments,
-          shares,
-          seq: config?.seq,
-          session: config?.session
-        });
-      }
+        : currentHasData
+        ? currentNormalized
+        : normalizeDB({
+            users,
+            articles,
+            cats: categories,
+            comments,
+            shares,
+            seq: config?.seq,
+            session: config?.session
+          });
 
       directoryRef.current = directory;
 
       dbRef.current = next;
       setDb(next);
 
-      localStorage.setItem("bd-db-en", JSON.stringify(next));
+      try {
+        localStorage.setItem("bd-db-en", JSON.stringify(next));
+      } catch {
+        // Browser storage may be unavailable.
+      }
 
       await writeSnapshot(directory, next);
 
@@ -238,7 +260,7 @@ export function Store({ children }) {
       return {};
     } catch (error) {
       if (error.name === "AbortError") {
-        setStorageStatus("disconnected");
+        setStorageStatus(directoryRef.current ? "connected" : "disconnected");
 
         return {
           error: "Folder selection was cancelled."
@@ -409,7 +431,9 @@ export function Store({ children }) {
 
     saveArticle: (form, id) =>
       run((data) => {
-        if (!me || me.role !== "user") {
+        const activeUser = data.users.find((item) => item.id === data.session);
+
+        if (!activeUser || activeUser.role !== "user") {
           return {
             error: "Only signed-in users can manage articles."
           };
@@ -792,6 +816,7 @@ export function Store({ children }) {
 
     delComment: (id) =>
       run((data) => {
+        const activeUser = data.users.find((item) => item.id === data.session);
         const comment = data.comments.find(
           (item) => item.id === id
         );
@@ -805,7 +830,7 @@ export function Store({ children }) {
           (
             comment.author !== data.session &&
             article?.owner !== data.session &&
-            me?.role !== "admin"
+            activeUser?.role !== "admin"
           )
         ) {
           return {
@@ -820,7 +845,9 @@ export function Store({ children }) {
 
     toggleUser: (id) =>
       run((data) => {
-        if (me?.role !== "admin") {
+        const activeUser = data.users.find((item) => item.id === data.session);
+
+        if (activeUser?.role !== "admin") {
           return { error: "Admin access required." };
         }
 
@@ -843,7 +870,9 @@ export function Store({ children }) {
 
     addCat: (name) =>
       run((data) => {
-        if (me?.role !== "admin") {
+        const activeUser = data.users.find((item) => item.id === data.session);
+
+        if (activeUser?.role !== "admin") {
           return { error: "Admin access required." };
         }
 
@@ -874,7 +903,9 @@ export function Store({ children }) {
 
     delCat: (id) =>
       run((data) => {
-        if (me?.role !== "admin") {
+        const activeUser = data.users.find((item) => item.id === data.session);
+
+        if (activeUser?.role !== "admin") {
           return { error: "Admin access required." };
         }
 

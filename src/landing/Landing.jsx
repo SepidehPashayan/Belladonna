@@ -217,7 +217,7 @@ export default function Landing() {
           <div className="l-carousel">
             <div className="l-cards" role="group" aria-label="Variety">
               {ORDER.map((id) => (
-                <button key={id} type="button" data-variety={id} className={"l-card" + (id === variety ? " on" : "")} data-variety={id} aria-pressed={id === variety} onClick={() => switchVariety(id)}>
+                <button key={id} type="button" data-variety={id} className={"l-card" + (id === variety ? " on" : "")} aria-pressed={id === variety} onClick={() => switchVariety(id)}>
                   <img src={STILLS[id]} alt="" draggable={false} />
                   <span className="l-card-info"><span>{VARIETIES[id].label}</span><span>{VARIETIES[id].tag}</span></span>
                 </button>

@@ -288,12 +288,12 @@ const FlowerLine = () => (
 
 function Layout() {
   const {
-  me,
-  logout,
-  connectDataFolder,
-  storageStatus,
-  storageError
-} = useDB();
+    me,
+    logout,
+    connectDataFolder,
+    storageStatus,
+    storageError
+  } = useDB();
   const { pathname } = useLocation();
   const nav = useNavigate();
 
@@ -390,6 +390,7 @@ function Layout() {
               : ""}
           </span>
         </div>
+
         <Link to="/library" className="brand">
           <img src={flower} alt="" />
           <b>Belladonna</b>
@@ -639,7 +640,7 @@ function Articles() {
   );
 
   const list = useMemo(() => mine.filter((a) =>
-    (!q || [a.title, a.authors, a.summary].join(" ").toLowerCase().includes(q.toLowerCase())) &&
+    (!q || [a.title, a.authors, a.summary, a.doi].join(" ").toLowerCase().includes(q.toLowerCase())) &&
     (!cat || a.cat === +cat) &&
     (!st || a.status === st)
   ), [mine, q, cat, st]);
@@ -683,7 +684,7 @@ function Articles() {
 
       <div className="filters">
         <input
-          placeholder="Search titles, authors and summaries…"
+          placeholder="Search titles, authors, DOI and summaries…"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -1050,7 +1051,7 @@ function Detail() {
               <p>{n}</p>
               <button
                 className="icon"
-                onClick={() => delNote(a.id, i)}
+                onClick={() => guard(delNote(a.id, i), "Note deleted.")}
                 aria-label="Delete"
               >
                 ✕
@@ -1134,7 +1135,9 @@ function Detail() {
                   )}
 
                   {(x.author === me.id || mine) && (
-                    <button onClick={() => delComment(x.id)}>Delete</button>
+                    <button onClick={() => guard(delComment(x.id), "Comment deleted.")}>
+                      Delete
+                    </button>
                   )}
                 </div>
               </div>
