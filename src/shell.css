@@ -1,0 +1,9 @@
+/* ═══════════════════════════════════════════════════════════════════
+   App shell — the signed-in pages pick up the landing's language:
+   a glass pill for the nav.
+   ═══════════════════════════════════════════════════════════════════ */
+.top nav { gap: .3rem; padding: .35rem; border-radius: 100px; background: color-mix(in srgb, var(--ink) 7%, transparent); border: 1px solid var(--line); }
+.top nav a { padding: .32rem 1rem; font-size: .9rem; font-weight: 500; }
+.top nav a.active { background: var(--accent); color: var(--accent-ink); }
+
+

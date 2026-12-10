@@ -1,0 +1,47 @@
+[
+  {
+    "id": 1,
+    "username": "Sepideh",
+    "email": "user@belladonna.dev",
+    "password": "12345678",
+    "role": "user",
+    "active": true,
+    "at": "2026-08-12T00:00:00.000Z"
+  },
+  {
+    "id": 2,
+    "username": "Arian",
+    "email": "ario@belladonna.dev",
+    "password": "12345678",
+    "role": "user",
+    "active": true,
+    "at": "2026-09-03T00:00:00.000Z"
+  },
+  {
+    "id": 3,
+    "username": "Admin",
+    "email": "admin@belladonna.dev",
+    "password": "admin1234",
+    "role": "admin",
+    "active": true,
+    "at": "2026-08-01T00:00:00.000Z"
+  },
+  {
+    "id": 101,
+    "username": "Sepanta",
+    "email": "sepanta.pashayan@gmail.com",
+    "password": "12344321",
+    "role": "user",
+    "active": true,
+    "at": "2026-12-05T17:27:10.583Z"
+  },
+  {
+    "id": 110,
+    "username": "sepid",
+    "email": "sepideh.pashayan@gmail.com",
+    "password": "11223344",
+    "role": "user",
+    "active": true,
+    "at": "2026-12-10T10:45:35.412Z"
+  }
+]
